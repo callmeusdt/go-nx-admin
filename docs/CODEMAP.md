@@ -88,7 +88,7 @@ go-nx-admin 代码地图。改代码前先读这里,再打开具体文件核对;
 | `builtin.tsx` | 4 张内置卡片:`builtin.total-users`(10)、`builtin.online-users`(20)、`builtin.total-roles`(30)、`builtin.today-logins`(40);共用页面级 `StatsContext`,只发一次请求 |
 | `widgets.tsx` | 二开可复用积木:`StatCard`、`DashboardCard`、`useDashboardData(path)`(标签重新激活自动刷新)、`WidgetState` |
 | `page.tsx` | `DashboardPage`:网格渲染 widgets,过滤无权限的 widget;`options.page` 存在时整页替换 |
-| `permissions.ts` | `useMyPermissions`(请求 `/auth/permissions`,进程内缓存),`resetPermissions` |
+| `permissions.ts` | `useMyPermissions`(请求 `/auth/permissions`,同步缓存快照)、`useMyPermissionsState`(返回 `{ granted, loaded }` 供权限门控页区分加载中与无权限)、`resetPermissions` |
 | `context.tsx` | `DashboardOptionsContext`、`HomePathContext`、`useHomePath()`(登录落地、MFA 后跳转、固定首页标签、根路径重定向) |
 
 二开定制路径:
