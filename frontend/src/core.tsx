@@ -20,6 +20,7 @@ import { NotifyProvider, type NotifyProviderOptions } from './contexts/notify-co
 export { useNotify, useNotifyChannel } from './contexts/notify-context'
 export { createNotifySound, type SoundPlayerOptions, type NotifySoundPlayer } from './lib/notify-sound'
 export { NotifyBell, type NotifyBellProps, type NotifyBellItem, type NotifyBellStatus } from './components/ui/notify-bell'
+export { useDialogLayer, getDialogStackDepth, type DialogLayerInfo } from './lib/dialog-stack'
 export type { NotifyMessage, NotifyStatus, NotifyTransport, NotifyFallbackPollOptions } from './lib/notify'
 import { LoginPage } from './pages/login'
 import { MFAVerifyPage } from './pages/mfa-verify'

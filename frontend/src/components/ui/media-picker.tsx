@@ -81,7 +81,7 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ open, onOpenChange, on
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="z-[70] max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader><DialogTitle>{title ?? t('media.picker_title')}</DialogTitle></DialogHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Tabs value={type} onValueChange={value => { setType(value as Media['type'] | 'all'); setPage(1) }}>

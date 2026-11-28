@@ -58,7 +58,7 @@ export const Select: React.FC<SelectProps> = ({ value, onValueChange, options, p
       <SelectPrimitive.Content
         position="popper"
         sideOffset={4}
-        className="z-[60] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-gray-200 bg-white p-1 text-gray-700 shadow-md"
+        className="z-[var(--nx-floating-z,60)] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-gray-200 bg-white p-1 text-gray-700 shadow-md"
       >
         <SelectPrimitive.Viewport>
           {options.map(o => (

@@ -2,38 +2,97 @@ import React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { useDialogLayer } from '../../lib/dialog-stack'
 import { useI18n } from '../../contexts/i18n-context'
 
 export const Dialog = DialogPrimitive.Root
 export const DialogTrigger = DialogPrimitive.Trigger
 export const DialogClose = DialogPrimitive.Close
 
+type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+  hideClose?: boolean
+}
+
+// Mounted inside DialogPrimitive.Portal so closed dialogs never enter the layer
+// stack; works identically for controlled and uncontrolled Radix Dialogs.
+const DialogLayerBody = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Content>,
+  DialogContentProps
+>(({
+  className,
+  style,
+  children,
+  hideClose,
+  onEscapeKeyDown,
+  onPointerDownOutside,
+  onInteractOutside,
+  ...props
+}, ref) => {
+  const { t } = useI18n()
+  const layer = useDialogLayer()
+
+  return (
+    <>
+      <DialogPrimitive.Overlay
+        data-dialog-overlay-depth={layer.depth}
+        style={{ zIndex: layer.overlayZ }}
+        className={cn(
+          'fixed inset-0 data-[state=open]:animate-in data-[state=closed]:animate-out',
+          layer.depth > 1 ? 'bg-black/30' : 'bg-black/50',
+        )}
+      />
+      <DialogPrimitive.Content
+        ref={ref}
+        data-dialog-depth={layer.depth}
+        data-dialog-topmost={layer.isTopmost ? 'true' : 'false'}
+        style={{ zIndex: layer.contentZ, ...style }}
+        onEscapeKeyDown={event => {
+          if (!layer.isTopmost) {
+            event.preventDefault()
+            return
+          }
+          onEscapeKeyDown?.(event)
+        }}
+        onPointerDownOutside={event => {
+          if (!layer.isTopmost) {
+            event.preventDefault()
+            return
+          }
+          onPointerDownOutside?.(event)
+        }}
+        onInteractOutside={event => {
+          if (!layer.isTopmost) {
+            event.preventDefault()
+            return
+          }
+          onInteractOutside?.(event)
+        }}
+        className={cn(
+          'fixed left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%] flex w-full max-w-lg flex-col gap-4 bg-white rounded-xl p-6 shadow-xl border',
+          className,
+        )}
+        {...props}
+      >
+        {children}
+        {!hideClose && (
+          <DialogPrimitive.Close aria-label={t('ui.close')} className="absolute right-4 top-4 rounded-sm opacity-70 hover:opacity-100">
+            <X className="h-4 w-4" />
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Content>
+    </>
+  )
+})
+DialogLayerBody.displayName = 'DialogLayerBody'
+
 export const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideClose?: boolean }
->(({ className, children, hideClose, ...props }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideClose?: boolean }, ref) => {
-  const { t } = useI18n()
-  return (
+  DialogContentProps
+>((props, ref) => (
   <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out" />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        'fixed z-50 left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%] flex w-full max-w-lg flex-col gap-4 bg-white rounded-xl p-6 shadow-xl border',
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      {!hideClose && (
-        <DialogPrimitive.Close aria-label={t('ui.close')} className="absolute right-4 top-4 rounded-sm opacity-70 hover:opacity-100">
-          <X className="h-4 w-4" />
-        </DialogPrimitive.Close>
-      )}
-    </DialogPrimitive.Content>
+    <DialogLayerBody {...props} ref={ref} />
   </DialogPrimitive.Portal>
-)
-})
+))
 DialogContent.displayName = 'DialogContent'
 
 export const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

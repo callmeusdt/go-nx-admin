@@ -11,6 +11,10 @@
   }
 }
 
+.flatpickr-calendar.open {
+  z-index: calc(var(--nx-floating-z, 60) + 1) !important;
+}
+
 .flatpickr-calendar *,
 .flatpickr-calendar .flatpickr-current-month input.cur-year {
   border-color: #e6e6e6;
