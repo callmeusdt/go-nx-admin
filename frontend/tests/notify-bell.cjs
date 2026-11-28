@@ -58,9 +58,25 @@ if (!/^http:\/\/(127\.0\.0\.1|172\.18\.0\.1):\d+$/.test(base)) throw Error('Loca
     await page.getByText('Mark all as read').click()
     await page.getByText('Clear').click()
     await page.getByText('No notifications').waitFor()
+    await page.keyboard.press('Escape')
+
+    // Language switcher renders SVG flag in both collapsed trigger and expanded options.
+    const langTrigger = page.locator('button[title="Change language"]')
+    await langTrigger.waitFor()
+    assert.equal(await langTrigger.locator('svg[data-flag="US"]').count(), 1)
+    await langTrigger.click()
+    const menuItems = page.locator('[role="menuitem"]')
+    assert.equal(await menuItems.count(), 2)
+    assert.equal(await menuItems.nth(0).locator('svg[data-flag="CN"]').count(), 1)
+    assert.equal(await menuItems.nth(1).locator('svg[data-flag="US"]').count(), 1)
+    await menuItems.nth(0).click()
+    const zhLangTrigger = page.locator('button[title="切换语言"]')
+    await zhLangTrigger.waitFor()
+    assert.equal(await zhLangTrigger.locator('svg[data-flag="CN"]').count(), 1)
+
     assert.deepEqual(pageErrors, [])
 
-    process.stdout.write('notify-bell 390/768/1280 + RTL + lock-privacy + mute-persist=PASS\n')
+    process.stdout.write('notify-bell + locale-flag SVG collapsed/expanded=PASS\n')
   } finally {
     await browser.close()
   }
