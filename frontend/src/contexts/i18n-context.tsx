@@ -13,6 +13,7 @@ import { rolesMessages } from './messages/roles'
 import { permissionMessages } from './messages/permissions'
 import { tableMessages } from './messages/table'
 import { passwordMessages } from './messages/password'
+import { notifyMessages } from './messages/notify'
 
 export interface Language { locale: string; label: string; flag?: string }
 export interface I18nOptions {
@@ -29,7 +30,7 @@ const builtinMessages: Record<string, Record<string, string>> = Object.fromEntri
   Object.keys(commonMessages).map(locale => [locale, {
     ...commonMessages[locale], ...authMessages[locale], ...layoutMessages[locale],
     ...accountMessages[locale], ...menusMessages[locale], ...usersMessages[locale],
-    ...logsMessages[locale], ...widgetsMessages[locale], ...rolesMessages[locale], ...permissionMessages[locale], ...mediaConfigMessages[locale], ...apisMessages[locale], ...tableMessages[locale], ...passwordMessages[locale],
+    ...logsMessages[locale], ...widgetsMessages[locale], ...rolesMessages[locale], ...permissionMessages[locale], ...mediaConfigMessages[locale], ...apisMessages[locale], ...tableMessages[locale], ...passwordMessages[locale], ...notifyMessages[locale],
   }]),
 )
 

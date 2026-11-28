@@ -35,6 +35,9 @@ type Options struct {
 	// DashboardStats adds or overrides figures returned by GET /dashboard/stats.
 	// Keys are merged over the built-in ones; it runs under dashboard:view.
 	DashboardStats func(db *gorm.DB) map[string]any
+	// Notifications enables the optional SSE/WS real-time notification channel.
+	// Nil or Enabled=false leaves it completely off with zero overhead.
+	Notifications *NotifyOptions
 }
 
 type PermissionDef = models.PermissionDef

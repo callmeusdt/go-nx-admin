@@ -18,7 +18,7 @@ const contentMinWidth = (value: LayoutOptions['contentMinWidth']): string | unde
   return undefined
 }
 
-export const Layout: React.FC<{ options?: LayoutOptions }> = ({ options }) => {
+export const Layout: React.FC<{ options?: LayoutOptions; headerSlot?: React.ReactNode }> = ({ options, headerSlot }) => {
   const { t } = useI18n()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 767px)').matches)
   useEffect(() => {
@@ -46,6 +46,7 @@ export const Layout: React.FC<{ options?: LayoutOptions }> = ({ options }) => {
           <TabBar />
 
           <div className="ml-auto shrink-0 flex items-center gap-2">
+            {headerSlot}
             <GlobalTools />
             <UserMenu />
           </div>

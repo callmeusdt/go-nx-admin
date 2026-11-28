@@ -1,6 +1,6 @@
 # 开发规范
 
-本文是基座和二开项目的通用开发规范。具体页面布局和 CRUD 检查清单见 [`crud-page-conventions.md`](crud-page-conventions.md);公开扩展入口以 `backend/app/`、`frontend/src/core.tsx` 和项目 `AGENTS.md` 为准。
+本文是基座和二开项目的通用开发规范。具体页面布局和 CRUD 检查清单见 [`crud-page-conventions.md`](crud-page-conventions.md)，实时通知通道与顶栏扩展规范见 [`handbook/realtime-notifications.md`](handbook/realtime-notifications.md);公开扩展入口以 `backend/app/`、`frontend/src/core.tsx` 和项目 `AGENTS.md` 为准。
 
 ## 国际化（i18n）
 

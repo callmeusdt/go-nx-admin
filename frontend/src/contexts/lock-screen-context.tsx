@@ -15,6 +15,8 @@ export const useLockScreen = () => {
   return ctx
 }
 
+export const useOptionalLockScreen = () => useContext(LockScreenContext)
+
 export const LockScreenProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isLocked, setIsLocked] = useState(() => {
     return localStorage.getItem('lock-screen') === 'true'

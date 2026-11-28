@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/casbin/casbin/v2"
 	gormadapter "github.com/casbin/gorm-adapter/v3"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
@@ -26,6 +27,7 @@ import (
 	"go-nx-admin/internal/handlers"
 	"go-nx-admin/internal/middleware"
 	"go-nx-admin/internal/models"
+	"go-nx-admin/internal/notify"
 	"go-nx-admin/internal/routes"
 	"go-nx-admin/internal/storage"
 )
@@ -78,6 +80,8 @@ type Runtime struct {
 	storageInstalled    bool
 	ownedCache          cache.Cache
 	cacheInstalled      bool
+	notifyHub           notify.SubscriberHub
+	ownedNotifyHub      bool
 	closeMu             sync.Mutex
 	closeErr            error
 	once                sync.Once
@@ -102,6 +106,11 @@ func NewRuntime(opts RuntimeOptions) (result *Runtime, resultErr error) {
 		u, err := url.Parse(opts.Config.Session.Origin)
 		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
 			return nil, errors.New("app: cookie sessions require one exact HTTPS origin")
+		}
+	}
+	if opts.Extensions.Notifications != nil && opts.Extensions.Notifications.Enabled {
+		if err := notify.ValidateTransport(opts.Extensions.Notifications.Transport); err != nil {
+			return nil, fmt.Errorf("app: %w", err)
 		}
 	}
 	runtimeGuard.Lock()
@@ -168,7 +177,54 @@ func NewRuntime(opts RuntimeOptions) (result *Runtime, resultErr error) {
 		}
 		return c.JSON(fiber.Map{"status": "ok", "db": "connected"})
 	})
-	routes.RegisterWithOptions(r.App, opts.DB, enforcer, opts.Extensions.ExtraRoutes, opts.DisableMedia)
+	var (
+		notifyCfg   notify.HTTPConfig
+		notifyReady bool
+	)
+	if nOpts := opts.Extensions.Notifications; nOpts != nil && nOpts.Enabled {
+		hub := nOpts.Hub
+		if hub == nil {
+			hub = notify.NewMemoryHub(notify.MemoryHubOptions{MaxConnsPerUser: nOpts.MaxConnsPerUser})
+			r.ownedNotifyHub = true
+		}
+		hub.SetPermissionChecker(func(role, permission string) bool {
+			return notify.CanRoleReceive(enforcer, role, permission)
+		})
+		r.notifyHub = hub
+		var onConnect func(ctx context.Context, actor notify.Actor, lastEventID string) ([]notify.Message, error)
+		if nOpts.OnConnect != nil {
+			hook := nOpts.OnConnect
+			onConnect = func(ctx context.Context, actor notify.Actor, lastEventID string) ([]notify.Message, error) {
+				return hook(ctx, Actor{ID: actor.ID, Username: actor.Username, Role: actor.Role, RoleID: actor.RoleID}, lastEventID)
+			}
+		}
+		notifyCfg = notify.HTTPConfig{
+			Hub:               hub,
+			DB:                opts.DB,
+			Enforcer:          enforcer,
+			Transport:         nOpts.Transport,
+			AllowPollFallback: nOpts.AllowPollFallback,
+			HeartbeatInterval: nOpts.HeartbeatInterval,
+			OnConnect:         onConnect,
+		}
+		notifyReady = true
+	}
+	if notifyReady {
+		// RegisterWS mounts before /api/v1 group fallback so WebSocket upgrades can
+		// authenticate via Cookie+Origin or Bearer one-shot ticket.
+		notify.RegisterWS(r.App, notifyCfg)
+	}
+	extraRoutes := opts.Extensions.ExtraRoutes
+	if notifyReady {
+		downstream := extraRoutes
+		extraRoutes = func(api fiber.Router, db *gorm.DB, e *casbin.Enforcer) {
+			notify.RegisterProtected(api, notifyCfg)
+			if downstream != nil {
+				downstream(api, db, e)
+			}
+		}
+	}
+	routes.RegisterWithOptions(r.App, opts.DB, enforcer, extraRoutes, opts.DisableMedia)
 	if opts.Extensions.ExtraPublicRoutes != nil {
 		opts.Extensions.ExtraPublicRoutes(r.App, opts.DB, enforcer)
 	}
@@ -191,6 +247,11 @@ func NewRuntime(opts RuntimeOptions) (result *Runtime, resultErr error) {
 
 // rollbackGlobals puts back every process-wide setting the runtime replaced.
 func (r *Runtime) rollbackGlobals() {
+	if r.ownedNotifyHub && r.notifyHub != nil {
+		_ = r.notifyHub.Close()
+		r.notifyHub = nil
+		r.ownedNotifyHub = false
+	}
 	r.restoreStorage()
 	r.restoreCache()
 	config.AppConfig = r.previousConfig
@@ -198,6 +259,9 @@ func (r *Runtime) rollbackGlobals() {
 	models.ExtraPermissionExpand = r.previousExpand
 	handlers.ExtraDashboardStats = r.previousDashboard
 }
+
+// NotifyHub returns the active notification hub, or nil when notifications are disabled.
+func (r *Runtime) NotifyHub() NotifyHub { return r.notifyHub }
 
 func (r *Runtime) restoreStorage() {
 	if !r.storageInstalled {
@@ -229,6 +293,11 @@ func (r *Runtime) Close(ctx context.Context) error {
 	// process exit in this exceptional case rather than permit unsafe reuse.
 	if r.closeErr != nil {
 		return r.closeErr
+	}
+	// Close active notification streams before draining HTTP so long-lived SSE
+	// and WebSocket connections exit immediately instead of stalling shutdown.
+	if r.notifyHub != nil {
+		_ = r.notifyHub.Close()
 	}
 	err := r.App.ShutdownWithContext(ctx)
 	if err != nil {

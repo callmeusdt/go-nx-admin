@@ -38,6 +38,9 @@ var selfServiceRoutes = routeSet{
 	"POST /api/v1/auth/mfa/enable":         true,
 	"POST /api/v1/auth/mfa/disable":        true,
 	"POST /api/v1/auth/mfa/recovery-codes": true,
+	"GET /api/v1/notifications/stream":     true,
+	"GET /api/v1/notifications/poll":       true,
+	"POST /api/v1/notifications/ticket":    true,
 }
 
 func permissionExempt(method, path string) bool {

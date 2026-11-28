@@ -15,6 +15,12 @@ import { Layout, RouteLabelsContext } from './components/layout'
 import { TooltipProvider } from './components/ui/tooltip'
 import { ToastProvider } from './components/ui/toast'
 import { KeepAliveExcludeContext } from './components/layout/keep-alive'
+import { NotifyProvider, type NotifyProviderOptions } from './contexts/notify-context'
+
+export { useNotify, useNotifyChannel } from './contexts/notify-context'
+export { createNotifySound, type SoundPlayerOptions, type NotifySoundPlayer } from './lib/notify-sound'
+export { NotifyBell, type NotifyBellProps, type NotifyBellItem, type NotifyBellStatus } from './components/ui/notify-bell'
+export type { NotifyMessage, NotifyStatus, NotifyTransport, NotifyFallbackPollOptions } from './lib/notify'
 import { LoginPage } from './pages/login'
 import { MFAVerifyPage } from './pages/mfa-verify'
 import { DashboardPage } from './dashboard/page'
@@ -65,8 +71,19 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>
 }
 
-const buildRoutes = (extraRoutes?: React.ReactElement[], extraLabels?: Record<string, string>, disabled: string[] = [], keepAliveExclude: string[] = [], home: string = DEFAULT_HOME_PATH, layout?: LayoutOptions): React.ReactElement[] => {
+const HeaderSlot: React.FC<{ render?: () => React.ReactNode }> = ({ render }) => (render ? <>{render()}</> : null)
+
+const buildRoutes = (
+  extraRoutes?: React.ReactElement[],
+  extraLabels?: Record<string, string>,
+  disabled: string[] = [],
+  keepAliveExclude: string[] = [],
+  home: string = DEFAULT_HOME_PATH,
+  layout?: LayoutOptions,
+  notifications?: NotifyAppOptions,
+): React.ReactElement[] => {
   const labels = extraLabels ?? {}
+  const headerSlot = notifications?.renderHeaderSlot ? <HeaderSlot render={notifications.renderHeaderSlot} /> : undefined
   const builtin = [
     <Route key="/login" path="/login" element={<LoginPage />} />,
     <Route key="/mfa-verify" path="/mfa-verify" element={<MFAVerifyPage />} />,
@@ -74,11 +91,13 @@ const buildRoutes = (extraRoutes?: React.ReactElement[], extraLabels?: Record<st
       key="protected"
       element={
         <ProtectedRoute>
-          <RouteLabelsContext.Provider value={labels}>
-            <KeepAliveExcludeContext.Provider value={keepAliveExclude}>
-              <Layout options={layout} />
-            </KeepAliveExcludeContext.Provider>
-          </RouteLabelsContext.Provider>
+          <NotifyProvider options={notifications}>
+            <RouteLabelsContext.Provider value={labels}>
+              <KeepAliveExcludeContext.Provider value={keepAliveExclude}>
+                <Layout options={layout} headerSlot={headerSlot} />
+              </KeepAliveExcludeContext.Provider>
+            </RouteLabelsContext.Provider>
+          </NotifyProvider>
         </ProtectedRoute>
       }
     >
@@ -114,6 +133,13 @@ export interface CreateAppOptions {
   homePath?: string
   /** Optional minimum width for the main content shell; unset preserves current responsive behavior. */
   layout?: LayoutOptions
+  /** Opt-in real-time notification channel (SSE/WS/optional fallback poll) and topbar slot. */
+  notifications?: NotifyAppOptions
+}
+
+export interface NotifyAppOptions extends NotifyProviderOptions {
+  /** Optional node rendered beside GlobalTools in the topbar (<=44px on 390px viewports). */
+  renderHeaderSlot?: () => React.ReactNode
 }
 
 export interface LayoutOptions {
@@ -148,7 +174,7 @@ export function createApp(opts?: CreateAppOptions): React.FC {
                 }}
               >
                 <Routes>
-                  {buildRoutes(opts?.extraRoutes, opts?.extraRouteLabels, opts?.disabledResources, opts?.keepAliveExclude, opts?.homePath, opts?.layout)}
+                  {buildRoutes(opts?.extraRoutes, opts?.extraRouteLabels, opts?.disabledResources, opts?.keepAliveExclude, opts?.homePath, opts?.layout, opts?.notifications)}
                 </Routes>
               </Refine>
               </DashboardOptionsContext.Provider>
