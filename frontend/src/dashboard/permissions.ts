@@ -52,9 +52,17 @@ export function useMyPermissionsState(): PermissionsState {
       : { granted: new Set(), loaded: false },
   )
   useEffect(() => {
+    if (resolved !== null) {
+      const current = resolved
+      setState(prev => (prev.loaded && prev.granted === current ? prev : { granted: current, loaded: true }))
+      return
+    }
     let active = true
+    const gen = generation
     load().then(value => {
-      if (active) setState({ granted: value, loaded: true })
+      if (active && generation === gen) {
+        setState(prev => (prev.loaded && prev.granted === value ? prev : { granted: value, loaded: true }))
+      }
     })
     return () => { active = false }
   }, [])
