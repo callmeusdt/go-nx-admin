@@ -3,17 +3,31 @@ import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import ImageExt from '@tiptap/extension-image'
-import { Bold, Italic, Heading, List, ListOrdered, Quote, Link as LinkIcon, Undo, Redo } from 'lucide-react'
+import { Bold, Italic, Heading, List, ListOrdered, Quote, Link as LinkIcon, Image as ImageIcon, Undo, Redo } from 'lucide-react'
 import { useI18n } from '../../contexts/i18n-context'
 
-interface RichEditorProps {
+export interface RichEditorProps {
   value: string
   onChange: (html: string) => void
   placeholder?: string
   readOnly?: boolean
+  /** Optional host-provided image picker; when set, shows an "insert image" toolbar button. */
+  onPickImage?: () => Promise<string | null> | string | null
   id?: string
   'aria-label'?: string
   'aria-describedby'?: string
+}
+
+function isSafeImageSrc(raw: string): boolean {
+  const s = raw.trim()
+  if (!s || /[\u0000-\u001f\u007f]/.test(s) || s.startsWith('//') || s.startsWith('/\\')) return false
+  if (s.startsWith('/')) return true
+  try {
+    const parsed = new URL(s)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return false
+  }
 }
 
 const MenuButton: React.FC<{ onClick: () => void; active?: boolean; title: string; children: React.ReactNode }> = ({ onClick, active, title, children }) => (
@@ -23,7 +37,7 @@ const MenuButton: React.FC<{ onClick: () => void; active?: boolean; title: strin
   </button>
 )
 
-export const RichEditor: React.FC<RichEditorProps> = ({ value, onChange, placeholder, readOnly, id, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedBy }) => {
+export const RichEditor: React.FC<RichEditorProps> = ({ value, onChange, placeholder, readOnly, onPickImage, id, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedBy }) => {
   const { t } = useI18n()
   const editor = useEditor({
     extensions: [StarterKit, Link, ImageExt],
@@ -81,6 +95,27 @@ export const RichEditor: React.FC<RichEditorProps> = ({ value, onChange, placeho
           <MenuButton onClick={() => { const url = prompt(t('editor.link_prompt')); if (url) editor.chain().focus().setLink({ href: url }).run() }} active={editor.isActive('link')} title={t('editor.link')}>
             <LinkIcon className="w-4 h-4" />
           </MenuButton>
+          {onPickImage && (
+            <MenuButton
+              onClick={() => {
+                void (async () => {
+                  try {
+                    const url = await onPickImage()
+                    if (editor.isDestroyed || !editor.isEditable) return
+                    if (typeof url === 'string' && isSafeImageSrc(url)) {
+                      editor.chain().focus().setImage({ src: url.trim() }).run()
+                    }
+                  } catch {
+                    // Picker cancellation or failure is owned by the host app.
+                  }
+                })()
+              }}
+              active={editor.isActive('image')}
+              title={t('editor.image')}
+            >
+              <ImageIcon className="w-4 h-4" />
+            </MenuButton>
+          )}
           <span className="w-px h-5 bg-gray-300 mx-1 self-center" />
           <MenuButton onClick={() => editor.chain().focus().undo().run()} title={t('editor.undo')}>
             <Undo className="w-4 h-4" />
