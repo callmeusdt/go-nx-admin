@@ -20,7 +20,7 @@ export interface RichEditorProps {
 
 function isSafeImageSrc(raw: string): boolean {
   const s = raw.trim()
-  if (!s || s.startsWith('//')) return false
+  if (!s || /[\u0000-\u001f\u007f]/.test(s) || s.startsWith('//') || s.startsWith('/\\')) return false
   if (s.startsWith('/')) return true
   try {
     const parsed = new URL(s)
@@ -98,11 +98,17 @@ export const RichEditor: React.FC<RichEditorProps> = ({ value, onChange, placeho
           {onPickImage && (
             <MenuButton
               onClick={() => {
-                void Promise.resolve(onPickImage()).then(url => {
-                  if (typeof url === 'string' && isSafeImageSrc(url)) {
-                    editor.chain().focus().setImage({ src: url.trim() }).run()
+                void (async () => {
+                  try {
+                    const url = await onPickImage()
+                    if (editor.isDestroyed || !editor.isEditable) return
+                    if (typeof url === 'string' && isSafeImageSrc(url)) {
+                      editor.chain().focus().setImage({ src: url.trim() }).run()
+                    }
+                  } catch {
+                    // Picker cancellation or failure is owned by the host app.
                   }
-                }).catch(() => undefined)
+                })()
               }}
               active={editor.isActive('image')}
               title={t('editor.image')}
