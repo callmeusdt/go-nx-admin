@@ -594,7 +594,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           <div className="min-w-0 max-w-full overflow-x-auto">
           <div className="flex w-max shrink-0 items-center gap-2 whitespace-nowrap">
             {pageSizes.length > 0 && onPageSizeChange && (
-              <label className="flex shrink-0 items-center gap-1.5">
+              <label className="relative flex shrink-0 items-center gap-1.5">
                 <span className="sr-only">{t('table.page_size')}</span>
                 <Select
                   value={String(pageSize)}
@@ -609,7 +609,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             <span>{t('logs.page').replace('{page}', String(page)).replace('{pages}', String(totalPages))}</span>
             <Button variant="outline" size="sm" disabled={page >= totalPages || loading} onClick={() => onPageChange(page + 1)}>{t('logs.next')}</Button>
             {pageJump && (
-              <form className="flex shrink-0 items-center gap-1.5" onSubmit={event => { event.preventDefault(); pageJump.onSubmit() }}>
+              <form className="relative flex shrink-0 items-center gap-1.5" onSubmit={event => { event.preventDefault(); pageJump.onSubmit() }}>
                   <label className="sr-only" htmlFor={`table-page-jump-${paginationId ?? storageKey ?? 'default'}`}>{t('table.page_jump')}</label>
                 <input
                   id={`table-page-jump-${paginationId ?? storageKey ?? 'default'}`}

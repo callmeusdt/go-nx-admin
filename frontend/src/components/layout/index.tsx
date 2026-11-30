@@ -30,9 +30,9 @@ export const Layout: React.FC<{ options?: LayoutOptions; headerSlot?: React.Reac
 
   return (
     <PasswordGate>
-    <div className="flex h-screen bg-gray-100">
+    <div className="relative flex h-screen overflow-hidden bg-gray-100">
       <Sidebar collapsed={sidebarCollapsed} />
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <header className="h-14 bg-white border-b border-gray-200 flex items-center gap-2 px-3 shrink-0">
           <button
             aria-label={t(sidebarCollapsed ? 'navigation.expand' : 'navigation.collapse')}
@@ -51,7 +51,7 @@ export const Layout: React.FC<{ options?: LayoutOptions; headerSlot?: React.Reac
             <UserMenu />
           </div>
         </header>
-        <main className="flex-1 min-h-0 min-w-0 overflow-hidden">
+        <main className="relative flex-1 min-h-0 min-w-0 overflow-hidden">
           <KeepAliveOutlet contentMinWidth={contentMinWidth(options?.contentMinWidth)} />
         </main>
       </div>
