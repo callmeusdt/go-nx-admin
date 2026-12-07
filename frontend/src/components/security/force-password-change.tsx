@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog'
 import { api } from '../../lib/api'
 import { useI18n } from '../../contexts/i18n-context'
 import { PasswordForm } from './password-form'
@@ -33,17 +33,19 @@ export const PasswordGate: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <div className="h-screen bg-gray-100">
       <Dialog open onOpenChange={() => { /* not dismissible */ }}>
-        <DialogContent hideClose className="max-w-md" onEscapeKeyDown={e => e.preventDefault()} onPointerDownOutside={e => e.preventDefault()} onInteractOutside={e => e.preventDefault()}>
-          <DialogHeader className="mb-4">
+        <DialogContent hideClose size="sm" onEscapeKeyDown={e => e.preventDefault()} onPointerDownOutside={e => e.preventDefault()} onInteractOutside={e => e.preventDefault()}>
+          <DialogHeader>
             <DialogTitle>{t('password.force_title')}</DialogTitle>
             <DialogDescription>{t('password.force_hint')}</DialogDescription>
           </DialogHeader>
-          <PasswordForm
-            mfaEnabled={!!me.mfa_enabled}
-            onChanged={() => window.location.reload()}
-            onCancel={signOut}
-            cancelLabel={t('password.signout')}
-          />
+          <DialogBody>
+            <PasswordForm
+              mfaEnabled={!!me.mfa_enabled}
+              onChanged={() => window.location.reload()}
+              onCancel={signOut}
+              cancelLabel={t('password.signout')}
+            />
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </div>

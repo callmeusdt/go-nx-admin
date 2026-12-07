@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { api } from '../lib/api'
 import { useI18n } from '../contexts/i18n-context'
 import { Button } from '../components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog'
 import { Alert } from '../components/ui/alert'
 
 export interface BatchFailure { id: number; reason: string }
@@ -73,28 +73,30 @@ export function useBatch(onDone: (succeeded: number[]) => void) {
 
   const dialog = (
     <Dialog open={!!pending} onOpenChange={v => !v && !running && close()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto break-words">
+      <DialogContent size="sm">
         <DialogHeader><DialogTitle>{t('batch.confirm_title')}</DialogTitle></DialogHeader>
-        {pending && (
-          <p className="text-gray-500 text-sm py-2">{t(pending.action.confirmKey).replace('{count}', String(pending.ids.length))}</p>
-        )}
-        {summary && failures.length > 0 && <Alert variant="warning">{summary}</Alert>}
-        {failures.length > 0 && (
-          <ul className="max-h-40 overflow-y-auto rounded border border-gray-200 text-xs divide-y" data-locale={locale}>
-            {failures.map(f => (
-              <li key={f.id} className="flex justify-between gap-3 px-3 py-1.5"><span>#{f.id}</span><span className="text-red-600 text-right">{reasonText(f.reason)}</span></li>
-            ))}
-          </ul>
-        )}
-        {error && <Alert>{error}</Alert>}
-        <div className="flex flex-wrap justify-end gap-2">
+        <DialogBody className="space-y-3">
+          {pending && (
+            <p className="text-gray-500 text-sm">{t(pending.action.confirmKey).replace('{count}', String(pending.ids.length))}</p>
+          )}
+          {summary && failures.length > 0 && <Alert variant="warning">{summary}</Alert>}
+          {failures.length > 0 && (
+            <ul className="rounded border border-gray-200 text-xs divide-y" data-locale={locale}>
+              {failures.map(f => (
+                <li key={f.id} className="flex justify-between gap-3 px-3 py-1.5"><span>#{f.id}</span><span className="text-red-600 text-right">{reasonText(f.reason)}</span></li>
+              ))}
+            </ul>
+          )}
+          {error && <Alert>{error}</Alert>}
+        </DialogBody>
+        <DialogFooter>
           <Button variant="outline" onClick={close} disabled={running}>{t('common.cancel')}</Button>
           {pending && (
             <Button variant={pending.action.destructive ? 'destructive' : 'default'} onClick={confirm} disabled={running}>
               {running ? t('batch.running') : t(pending.action.labelKey)}
             </Button>
           )}
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

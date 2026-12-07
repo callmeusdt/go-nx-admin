@@ -5,7 +5,7 @@ import { useI18n } from '../../contexts/i18n-context'
 import { Menu, Role } from '../../types'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { DataTable } from '../../components/ui/data-table'
 import { Badge } from '../../components/ui/badge'
 import { PageHeader } from '../../components/ui/page-header'
@@ -227,11 +227,11 @@ export const RolesPage: React.FC = () => {
       {batch.dialog}
 
       <Dialog open={dialog.open} onOpenChange={v => !v && setDialog(p => ({ ...p, open: false }))}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto break-words">
+        <DialogContent size="md">
           <DialogHeader>
             <DialogTitle>{dialog.mode === 'create' ? t('roles.create') : t('roles.edit')}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-2">
+          <DialogBody className="space-y-4">
             <FormField label={t('roles.name')}>{id => (
               <Input id={id} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t('roles.name_hint')} />
             )}</FormField>
@@ -239,11 +239,11 @@ export const RolesPage: React.FC = () => {
               <Input id={id} value={form.slug} disabled={dialog.mode === 'edit'} onChange={e => setForm(f => ({ ...f, slug: e.target.value }))} placeholder={t('roles.slug_hint')} />
             )}</FormField>
             {error && <Alert>{error}</Alert>}
-            <div className="flex flex-wrap justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setDialog({ open: false, mode: 'create' })}>{t('common.cancel')}</Button>
-              <Button onClick={handleSave} disabled={saving}>{saving ? t('roles.saving') : t('common.save')}</Button>
-            </div>
-          </div>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog({ open: false, mode: 'create' })}>{t('common.cancel')}</Button>
+            <Button onClick={handleSave} disabled={saving}>{saving ? t('roles.saving') : t('common.save')}</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -257,76 +257,83 @@ export const RolesPage: React.FC = () => {
       />
 
       <Dialog open={!!menuDialogRole} onOpenChange={v => !v && setMenuDialogRole(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto break-words">
+        <DialogContent size="md">
           <DialogHeader><DialogTitle>{t('roles.menu_grants_title').replace('{name}', menuDialogRole?.name || '')}</DialogTitle></DialogHeader>
-          <div className="mt-4 mb-6 max-h-[420px] overflow-auto border rounded-md p-2 space-y-1">
-            {flattenMenus(menus).map(menu => (
-              <label key={menu.id} className="flex flex-wrap items-center gap-2 text-sm rounded px-2 py-1.5 hover:bg-gray-50" style={{ paddingLeft: 8 + menu.depth * 20 }}>
-                <Checkbox
-                  aria-label={routeLabel(menu.path, menu.name)}
-                  checked={checkedMenus.has(menu.id)}
-                  onCheckedChange={on => setCheckedMenus(prev => {
-                    const next = new Set(prev)
-                    on ? next.add(menu.id) : next.delete(menu.id)
-                    return next
-                  })}
-                />
-                <span className="min-w-0 break-words">{routeLabel(menu.path, menu.name)}</span>
-                {menu.path && <code className="text-xs text-gray-400">{menu.path}</code>}
-              </label>
-            ))}
-          </div>
-          <div className="flex flex-wrap justify-end gap-2">
+          <DialogBody>
+            <div className="border rounded-md p-2 space-y-1">
+              {flattenMenus(menus).map(menu => (
+                <label key={menu.id} className="flex flex-wrap items-center gap-2 text-sm rounded px-2 py-1.5 hover:bg-gray-50" style={{ paddingLeft: 8 + menu.depth * 20 }}>
+                  <Checkbox
+                    aria-label={routeLabel(menu.path, menu.name)}
+                    checked={checkedMenus.has(menu.id)}
+                    onCheckedChange={on => setCheckedMenus(prev => {
+                      const next = new Set(prev)
+                      on ? next.add(menu.id) : next.delete(menu.id)
+                      return next
+                    })}
+                  />
+                  <span className="min-w-0 break-words">{routeLabel(menu.path, menu.name)}</span>
+                  {menu.path && <code className="text-xs text-gray-400 break-all">{menu.path}</code>}
+                </label>
+              ))}
+            </div>
+          </DialogBody>
+          <DialogFooter>
             <Button variant="outline" onClick={() => setMenuDialogRole(null)}>{t('common.cancel')}</Button>
             <Button onClick={saveRoleMenus}>{t('roles.save_grants')}</Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!policyDialogRole} onOpenChange={v => !v && setPolicyDialogRole(null)}>
-        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto break-words">
+        <DialogContent size="md">
           <DialogHeader><DialogTitle>{t('roles.permissions_title').replace('{name}', policyDialogRole?.name || '')}</DialogTitle></DialogHeader>
-          <div className="mt-4 mb-6 max-h-[360px] overflow-auto border rounded-md">
-            {Object.entries(groupedPerms).map(([group, items]) => {
-              const gs = groupCheckState(group)
-              const collapsed = collapsedGroups.has(group)
-              return (
-                <div key={group}>
-                  <label className="flex flex-wrap items-center gap-2 px-3 py-2 bg-gray-50 border-b border-gray-100 text-xs font-medium text-gray-500 hover:bg-gray-100 cursor-pointer">
-                    <button type="button" aria-label={t(collapsed ? 'roles.expand_group' : 'roles.collapse_group')} onClick={() => toggleGroupExpand(group)}
-                      className="p-0.5 rounded hover:bg-gray-200">
-                      <ChevronRight className={`w-3.5 h-3.5 transition-transform ${collapsed ? '' : 'rotate-90'}`} />
-                    </button>
-                    <Checkbox
-                      aria-label={items.every(item => !item.group) ? t('roles.other_group') : translated(`permission_groups.${group}`, group)}
-                      checked={gs === 'some' ? 'indeterminate' : gs === 'all'}
-                      onCheckedChange={() => toggleGroup(group)} />
-                    <span className="min-w-0 break-words">{items.every(item => !item.group) ? t('roles.other_group') : translated(`permission_groups.${group}`, group)}</span>
-                    <code className="text-xs text-gray-400 ml-auto break-all">{t('roles.item_count').replace('{count}', String(items.length))}</code>
-                  </label>
-                  {!collapsed && items.map(perm => (
-                    <label key={perm.key} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 border-b border-gray-100 last:border-0 cursor-pointer">
+          <DialogBody>
+            <div className="border rounded-md">
+              {Object.entries(groupedPerms).map(([group, items]) => {
+                const gs = groupCheckState(group)
+                const collapsed = collapsedGroups.has(group)
+                return (
+                  <div key={group}>
+                    <label className="flex flex-wrap items-center gap-2 px-3 py-2 bg-gray-50 border-b border-gray-100 text-xs font-medium text-gray-500 hover:bg-gray-100 cursor-pointer">
+                      <button type="button" aria-label={t(collapsed ? 'roles.expand_group' : 'roles.collapse_group')} onClick={() => toggleGroupExpand(group)}
+                        className="p-0.5 rounded hover:bg-gray-200">
+                        <ChevronRight className={`w-3.5 h-3.5 transition-transform ${collapsed ? '' : 'rotate-90'}`} />
+                      </button>
                       <Checkbox
-                        aria-label={translated(`permissions.${perm.key}`, perm.name)}
-                        checked={checkedPerms.has(perm.key)}
-                        onCheckedChange={() => togglePerm(perm.key)}
-                        className="ml-11" />
-                      <span className="min-w-0 break-words">{translated(`permissions.${perm.key}`, perm.name)}</span>
-                      <code className="text-xs text-gray-400 ml-auto break-all">{perm.key}</code>
+                        aria-label={items.every(item => !item.group) ? t('roles.other_group') : translated(`permission_groups.${group}`, group)}
+                        checked={gs === 'some' ? 'indeterminate' : gs === 'all'}
+                        onCheckedChange={() => toggleGroup(group)} />
+                      <span className="min-w-0 break-words">{items.every(item => !item.group) ? t('roles.other_group') : translated(`permission_groups.${group}`, group)}</span>
+                      <code className="text-xs text-gray-400 ml-auto break-all">{t('roles.item_count').replace('{count}', String(items.length))}</code>
                     </label>
-                  ))}
-                </div>
-              )
-            })}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
-            <span>{t('roles.selected_count').replace('{count}', String(checkedPerms.size))}</span>
-            <button onClick={() => checkedPerms.size > 0 && setCheckedPerms(new Set())} className="hover:text-gray-600">{t('roles.clear_selection')}</button>
-          </div>
-          <div className="flex flex-wrap justify-end gap-2 mt-4">
+                    {!collapsed && items.map(perm => (
+                      <label key={perm.key} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 border-b border-gray-100 last:border-0 cursor-pointer">
+                        <Checkbox
+                          aria-label={translated(`permissions.${perm.key}`, perm.name)}
+                          checked={checkedPerms.has(perm.key)}
+                          onCheckedChange={() => togglePerm(perm.key)}
+                          className="ml-11" />
+                        <span className="min-w-0 break-words">{translated(`permissions.${perm.key}`, perm.name)}</span>
+                        <code className="text-xs text-gray-400 ml-auto break-all">{perm.key}</code>
+                      </label>
+                    ))}
+                  </div>
+                )
+              })}
+            </div>
+          </DialogBody>
+          <DialogFooter
+            start={(
+              <>
+                <span>{t('roles.selected_count').replace('{count}', String(checkedPerms.size))}</span>
+                <button type="button" onClick={() => checkedPerms.size > 0 && setCheckedPerms(new Set())} className="text-gray-500 hover:text-gray-700">{t('roles.clear_selection')}</button>
+              </>
+            )}
+          >
             <Button variant="outline" onClick={() => setPolicyDialogRole(null)}>{t('common.cancel')}</Button>
             <Button onClick={savePolicies}>{t('common.save')}</Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

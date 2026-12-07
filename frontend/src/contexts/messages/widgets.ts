@@ -18,6 +18,8 @@ export const widgetsMessages: Record<string, Record<string, string>> = {
     'editor.redo': '重做',
     'editor.link_prompt': '输入链接',
     'ui.close': '关闭',
+    'ui.maximize': '放大',
+    'ui.restore': '还原',
   },
   'en-US': {
     'ui.request_failed': 'Request failed. Try again.',
@@ -38,6 +40,8 @@ export const widgetsMessages: Record<string, Record<string, string>> = {
     'editor.redo': 'Redo',
     'editor.link_prompt': 'Enter a link',
     'ui.close': 'Close',
+    'ui.maximize': 'Maximize',
+    'ui.restore': 'Restore',
   },
   'zh-TW': {
     'ui.request_failed': '操作失敗，請重試。',
@@ -58,6 +62,8 @@ export const widgetsMessages: Record<string, Record<string, string>> = {
     'editor.redo': '重做',
     'editor.link_prompt': '輸入連結',
     'ui.close': '關閉',
+    'ui.maximize': '放大',
+    'ui.restore': '還原',
   },
   es: {
     'ui.request_failed': 'La solicitud falló. Inténtalo de nuevo.',
@@ -78,6 +84,8 @@ export const widgetsMessages: Record<string, Record<string, string>> = {
     'editor.redo': 'Rehacer',
     'editor.link_prompt': 'Introduce un enlace',
     'ui.close': 'Cerrar',
+    'ui.maximize': 'Maximizar',
+    'ui.restore': 'Restaurar',
   },
   vi: {
     'ui.request_failed': 'Yêu cầu thất bại. Vui lòng thử lại.',
@@ -98,5 +106,7 @@ export const widgetsMessages: Record<string, Record<string, string>> = {
     'editor.redo': 'Làm lại',
     'editor.link_prompt': 'Nhập liên kết',
     'ui.close': 'Đóng',
+    'ui.maximize': 'Phóng to',
+    'ui.restore': 'Khôi phục',
   },
 }

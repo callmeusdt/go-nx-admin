@@ -13,7 +13,7 @@ import { IconButton } from '../../components/ui/icon-button'
 import { FormField } from '../../components/ui/form-field'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { DataTable } from '../../components/ui/data-table'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { useI18n } from '../../contexts/i18n-context'
 
 interface FlatMenu {
@@ -186,11 +186,11 @@ export const MenusPage: React.FC = () => {
       />
 
       <Dialog open={dialog.open} onOpenChange={v => !v && setDialog(p => ({ ...p, open: false }))}>
-        <DialogContent>
+        <DialogContent size="md">
           <DialogHeader>
             <DialogTitle>{dialog.mode === 'create' ? t('menus.create') : t('menus.edit')}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-2">
+          <DialogBody className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField label={t('menus.name')}>{id => (
                 <Input id={id} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t('menus.name')} />
@@ -221,11 +221,11 @@ export const MenusPage: React.FC = () => {
               )}</FormField>
             </div>
             {error && <Alert>{error}</Alert>}
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setDialog({ open: false, mode: 'create' })}>{t('common.cancel')}</Button>
-              <Button onClick={handleSave} disabled={saving}>{saving ? t('menus.saving') : t('common.save')}</Button>
-            </div>
-          </div>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog({ open: false, mode: 'create' })}>{t('common.cancel')}</Button>
+            <Button onClick={handleSave} disabled={saving}>{saving ? t('menus.saving') : t('common.save')}</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

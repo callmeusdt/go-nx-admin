@@ -10,7 +10,7 @@ import {
 } from '../ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '../ui/avatar'
 import { Lock, LogOut, Shield, Plus, Trash2, Monitor } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog'
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { useLockScreen } from '../../contexts/lock-screen-context'
@@ -189,12 +189,12 @@ export const UserMenu: React.FC = () => {
       </DropdownMenu>
 
       <Dialog open={securityOpen} onOpenChange={v => { setSecurityOpen(v); if (!v) closeMfa() }}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent size="md">
           <DialogHeader>
             <DialogTitle>{t('security.title')}</DialogTitle>
             <DialogDescription>{t('security.hint')}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-6 py-2">
+          <DialogBody className="space-y-6">
             <section aria-label={t('security.password')} className="space-y-3">
               <h3 className="text-sm font-semibold text-slate-700">{t('password.title')}</h3>
               <p className="text-xs text-gray-400">{t('password.hint')}</p>
@@ -305,7 +305,7 @@ export const UserMenu: React.FC = () => {
               )}
             </div>
             </section>
-          </div>
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </>

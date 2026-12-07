@@ -310,27 +310,31 @@ const [dialog, setDialog] = useState<{ open: boolean; mode: 'create' | 'edit'; i
 
 ```tsx
 <Dialog open={dialog.open} onOpenChange={v => !v && setDialog(p => ({ ...p, open: false }))}>
-  <DialogContent className="max-h-[90vh] overflow-y-auto break-words">
+  <DialogContent size="md">
     <DialogHeader>
       <DialogTitle>{dialog.mode === 'create' ? t('x.create') : t('x.edit')}</DialogTitle>
     </DialogHeader>
-    <div className="space-y-4 py-2">
+    <DialogBody className="space-y-4">
       <FormField label={...}>{id => <Input id={id} ... />}</FormField>
       ...
       {error && <Alert>{error}</Alert>}
-      <div className="flex flex-wrap justify-end gap-2 pt-2">
-        <Button variant="outline" onClick={close}>{t('common.cancel')}</Button>
-        <Button onClick={handleSave} disabled={saving}>{saving ? t('x.saving') : t('common.save')}</Button>
-      </div>
-    </div>
+    </DialogBody>
+    <DialogFooter>
+      <Button variant="outline" onClick={close}>{t('common.cancel')}</Button>
+      <Button onClick={handleSave} disabled={saving}>{saving ? t('x.saving') : t('common.save')}</Button>
+    </DialogFooter>
   </DialogContent>
 </Dialog>
 ```
 
-- 标题:新建用"新增 X",编辑用"编辑 X"。`DialogHeader` 自带底部分隔线,不要再自己加。
-- 宽度:默认 `max-w-lg`;表单行多列时 `max-w-xl`;内嵌表格的弹窗 `max-w-3xl`;纯勾选列表 `max-w-md`。
-- 按钮区:右对齐,"取消"在左(`outline`),"保存"在右(主按钮)。保存中按钮禁用并显示"保存中…"。
-- 错误:接口失败的提示放在按钮区上方,用 `Alert`;表单校验错误同一位置。
+- 三段式固定布局:`DialogContent` 外壳锁定视口安全边距与 `overflow-hidden`,不承载滚动;`DialogHeader` 固定顶栏(内置关闭按钮和可选放大/还原按钮、自定义 `actions`);`DialogBody` 是唯一纵向滚动区(`scroll="y" | "both" | "none"`,`padding="default" | "compact" | "none"`);`DialogFooter` 固定底栏(支持 `start` 左侧状态槽,如"已选 N 项 / 清空")。业务页不要再往 `DialogContent` 上手写 `max-h-[90vh] overflow-y-auto`,也不要在 `DialogBody` 内再套定高滚动框制造双滚动条。
+- 表单包裹:需要 `<form onSubmit>` 同时包含输入和提交按钮时,用 `<form className="flex min-h-0 flex-1 flex-col">` 包裹 `DialogBody` 与 `DialogFooter`。
+- 标题:新建用"新增 X",编辑用"编辑 X"。`DialogHeader` 自带底部分隔线和关闭按钮,不要再自己加。
+- 尺寸档位:优先传 `size` 而非手写 `max-w-*`:确认/轻列表用 `sm`(`max-w-md`),默认表单 `md`(`max-w-lg`),双列表单 `lg`(`max-w-2xl`),含表格/媒体选择器 `xl`(`max-w-4xl`),超宽大视图 `2xl`(`max-w-6xl`) 或 `full`。大视图可开启 `maximizable` 允许一键全屏/还原。
+- 横纵向滚动隔离:文本和常规表单在 `DialogBody` 默认 `scroll="y"` 下仅纵向滚动;宽表/长代码块由内部局部容器(如 `SimpleTable` 自带的 `overflow-x-auto`)独立横向滚动,不带动标题栏或底栏滚动。左右双栏、虚拟列表、画布/图片缩放预览传 `DialogBody scroll="none" padding="none"` 交由内部面板接管滚动。
+- 按钮区:放在 `DialogFooter`,右对齐,"取消"在左(`outline`),"保存"在右(主按钮)。保存中按钮禁用并显示"保存中…"。
+- 错误:接口失败的提示放在 `DialogBody` 底部,用 `Alert`;表单校验错误同一位置。
+- 兼容旧写法:历史页面若未显式写 `DialogBody`,公共 `DialogContent` 会自动把 `DialogHeader`/`DialogFooter` 固定在上下并把其余内容包入滚动区,新页面统一显式使用 `DialogBody`/`DialogFooter`。
 
 ### 2.2 表单字段
 
@@ -368,15 +372,16 @@ const [dialog, setDialog] = useState<{ open: boolean; mode: 'create' | 'edit'; i
 - 危险动作要前后端双重保护:删自身、删系统角色等,按钮在前端 `disabled`,后端同样明确拒绝。
 - 接口失败时把错误通过 `error` 传给 `ConfirmDialog`,弹窗保持打开。
 
-### 2.5 多层弹窗叠加
+### 2.5 多层弹窗叠加与大视图抽屉
 
-公共 `Dialog` / `ConfirmDialog` / `MediaPicker` 已内置全局弹窗层级栈(`lib/dialog-stack.ts`),支持在弹窗上层继续打开新弹窗(无论 JSX 嵌套还是兄弟平铺):
+公共 `Dialog` / `Drawer` / `ConfirmDialog` / `MediaPicker` 共用全局弹窗层级栈(`lib/dialog-stack.ts`),支持在弹窗或抽屉上层继续打开新弹层(无论 JSX 嵌套还是兄弟平铺):
 
 - **自动按打开顺序分层**:第 1 层 Overlay/Content 为 `50 / 51`,每新增一层自动递增 `10`(第 2 层 `60 / 61`、第 3 层 `70 / 71`……),不依赖 JSX 声明顺序;业务页不要手写 `z-[70]` 等固定 `z-index` 魔数。
-- **浮层自动抬升**:弹窗栈同步维护 CSS 变量 `--nx-floating-z`,`Select`、`Popover`、`DropdownMenu`、`Tooltip` 与 `DateTimeInput`(flatpickr) 始终高于当前最顶层弹窗;`Toast` 位于 `z-[9000]`,锁屏 `LockScreen` 位于 `z-[9999]`。
-- **顶层独占关闭**:按 `Escape` 或点击遮罩仅关闭最顶层弹窗,下层弹窗保持打开且表单状态不丢失;点击上层弹窗内容不会误触下层外部关闭。
+- **浮层自动抬升**:弹窗栈同步维护 CSS 变量 `--nx-floating-z`,`Select`、`Popover`、`DropdownMenu`、`Tooltip` 与 `DateTimeInput`(flatpickr) 始终高于当前最顶层弹层;`Toast` 位于 `z-[9000]`,锁屏 `LockScreen` 位于 `z-[9999]`。
+- **顶层独占关闭**:按 `Escape` 或点击遮罩仅关闭最顶层弹层,下层保持打开且表单状态不丢失;点击上层弹层内容不会误触下层外部关闭。
 - **遮罩视觉收敛**:第 1 层使用 `bg-black/50`,第 2 层及以上自动降为 `bg-black/30`,避免多层遮罩叠加发黑。
-- **克制使用**:多层弹窗适合「编辑弹窗 → 媒体选择器 / 确认删除 / 子项快选」等场景,常规页面建议不超过 3 层;复杂多步骤流程仍优先使用独立页面(第 3 节)。
+- **侧滑抽屉(`Drawer`)**:适合需要对照主列表查看或编辑的长内容大视图(`components/ui/drawer.tsx`),与 `Dialog` 同构提供 `DrawerHeader`/`DrawerBody`/`DrawerFooter`、`side="right" | "left"`、`size="sm" | "md" | "lg" | "xl" | "full"` 和 `maximizable`,窄屏自动满宽,并可与 `Dialog`/`ConfirmDialog` 混合叠加。
+- **克制使用**:多层弹层适合「抽屉/编辑弹窗 → 媒体选择器 / 确认删除 / 子项快选」等场景,常规页面建议不超过 3 层;复杂多步骤流程仍优先使用独立页面(第 3 节)。
 
 ## 3. 独立编辑页/新建页
 
@@ -413,11 +418,12 @@ const [dialog, setDialog] = useState<{ open: boolean; mode: 'create' | 'edit'; i
 
 | 条件 | 选择 |
 |---|---|
-| 字段 ≤ 8 个,无富文本/上传/分区 | 弹窗 |
-| 需要和列表对照着看、改完立刻回到列表 | 弹窗 |
+| 字段 ≤ 8 个,无富文本/上传/分区 | `Dialog`(`size="sm" \| "md"`) |
+| 含表格/对比/宽视图且需临时放大 | `Dialog`(`size="xl" \| "2xl"` + `maximizable`) |
+| 内容较长、需要和列表对照着看、改完立刻回到列表 | `Drawer`(`size="lg" \| "xl"`) |
 | 字段多、分区多、有富文本或大文件上传 | 页面 |
 | 需要保留草稿、可以分享链接给他人 | 页面 |
-| 只是确认或单个值的修改 | `ConfirmDialog` 或弹窗,不用页面 |
+| 只是确认或单个值的修改 | `ConfirmDialog` 或 `Dialog`(`size="sm"`),不用页面 |
 
 ## 4. 文案与可访问性
 

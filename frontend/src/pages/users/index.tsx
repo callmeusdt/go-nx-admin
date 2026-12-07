@@ -16,7 +16,7 @@ import { Tooltip } from '../../components/ui/tooltip'
 import { IconButton } from '../../components/ui/icon-button'
 import { SimpleTable, SimpleTableHead, SimpleTableRow, SimpleTableHeadCell, SimpleTableCell } from '../../components/ui/table'
 import { Switch } from '../../components/ui/switch'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { DataTable } from '../../components/ui/data-table'
 import { useBatch, BatchSummary, batchDelete, batchSetStatus } from '../../hooks/use-batch'
 import { formatTimestamp, formatTimestampDate } from '../../lib/date-time'
@@ -281,11 +281,11 @@ export const UsersPage: React.FC = () => {
       {batch.dialog}
 
       <Dialog open={dialog.open} onOpenChange={v => !v && setDialog(p => ({ ...p, open: false }))}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto break-words">
+        <DialogContent size="md">
           <DialogHeader>
             <DialogTitle>{dialog.mode === 'create' ? t('users.create') : t('users.edit')}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-2">
+          <DialogBody className="space-y-4">
             <FormField label={t('users.username')}>{id => (
               <Input
                 id={id}
@@ -325,11 +325,11 @@ export const UsersPage: React.FC = () => {
               description={t('users.must_change_password_hint')}
             />
             {error && <Alert>{error}</Alert>}
-            <div className="flex flex-wrap justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setDialog({ open: false, mode: 'create' })}>{t('common.cancel')}</Button>
-              <Button onClick={handleSave} disabled={saving}>{saving ? t('users.saving') : t('common.save')}</Button>
-            </div>
-          </div>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog({ open: false, mode: 'create' })}>{t('common.cancel')}</Button>
+            <Button onClick={handleSave} disabled={saving}>{saving ? t('users.saving') : t('common.save')}</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -342,97 +342,101 @@ export const UsersPage: React.FC = () => {
       />
 
       <Dialog open={!!sessionUser} onOpenChange={v => !v && setSessionUser(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto break-words">
+        <DialogContent size="xl" maximizable>
           <DialogHeader><DialogTitle>{t('users.sessions_title').replace('{username}', sessionUser?.username || '')}</DialogTitle></DialogHeader>
-          <SimpleTable>
-            <SimpleTableHead>
-              <SimpleTableRow>
-                <SimpleTableHeadCell>IP</SimpleTableHeadCell>
-                <SimpleTableHeadCell>User-Agent</SimpleTableHeadCell>
-                <SimpleTableHeadCell>{t('users.login_at')}</SimpleTableHeadCell>
-                <SimpleTableHeadCell className="text-right">{t('common.actions')}</SimpleTableHeadCell>
-              </SimpleTableRow>
-            </SimpleTableHead>
-            <tbody>
-              {sessionUser?.online_sessions?.map(session => (
-                <SimpleTableRow key={session.id}>
-                  <SimpleTableCell className="font-mono text-xs text-gray-700">{session.ip || '-'}</SimpleTableCell>
-                  <SimpleTableCell className="max-w-[300px] truncate text-xs text-gray-500" title={session.user_agent}>{session.user_agent || '-'}</SimpleTableCell>
-              <SimpleTableCell className="text-xs text-gray-500">{formatTimestamp(session.login_at, locale)}</SimpleTableCell>
-                  <SimpleTableCell className="text-right">
-                    {session.is_current ? (
-                      <Badge variant="info">{t('users.current_session')}</Badge>
-                    ) : (
-                      <button
-                        onClick={() => kickSession(session.id)}
-                        disabled={!session.can_kick}
-                        className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Ban className="w-3 h-3" />{t('users.kick')}
-                      </button>
-                    )}
-                  </SimpleTableCell>
+          <DialogBody>
+            <SimpleTable>
+              <SimpleTableHead>
+                <SimpleTableRow>
+                  <SimpleTableHeadCell>IP</SimpleTableHeadCell>
+                  <SimpleTableHeadCell>User-Agent</SimpleTableHeadCell>
+                  <SimpleTableHeadCell>{t('users.login_at')}</SimpleTableHeadCell>
+                  <SimpleTableHeadCell className="text-right">{t('common.actions')}</SimpleTableHeadCell>
                 </SimpleTableRow>
-              ))}
-              {!sessionUser?.online_sessions?.length && (
-                <tr><td colSpan={4} className="py-8 text-center text-gray-400">{t('users.no_sessions')}</td></tr>
-              )}
-            </tbody>
-          </SimpleTable>
+              </SimpleTableHead>
+              <tbody>
+                {sessionUser?.online_sessions?.map(session => (
+                  <SimpleTableRow key={session.id}>
+                    <SimpleTableCell className="font-mono text-xs text-gray-700">{session.ip || '-'}</SimpleTableCell>
+                    <SimpleTableCell className="max-w-[300px] truncate text-xs text-gray-500" title={session.user_agent}>{session.user_agent || '-'}</SimpleTableCell>
+                    <SimpleTableCell className="text-xs text-gray-500">{formatTimestamp(session.login_at, locale)}</SimpleTableCell>
+                    <SimpleTableCell className="text-right">
+                      {session.is_current ? (
+                        <Badge variant="info">{t('users.current_session')}</Badge>
+                      ) : (
+                        <button
+                          onClick={() => kickSession(session.id)}
+                          disabled={!session.can_kick}
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Ban className="w-3 h-3" />{t('users.kick')}
+                        </button>
+                      )}
+                    </SimpleTableCell>
+                  </SimpleTableRow>
+                ))}
+                {!sessionUser?.online_sessions?.length && (
+                  <tr><td colSpan={4} className="py-8 text-center text-gray-400">{t('users.no_sessions')}</td></tr>
+                )}
+              </tbody>
+            </SimpleTable>
+          </DialogBody>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!ipWhitelistUser} onOpenChange={v => !v && setIPWhitelistUser(null)}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto break-words">
+        <DialogContent size="lg">
           <DialogHeader><DialogTitle>{t('users.whitelist_title').replace('{username}', ipWhitelistUser?.username || '')}</DialogTitle></DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="flex flex-wrap gap-2 items-center">
-              <div className="relative min-w-[180px] flex-1">
-                <Input placeholder={t('users.ip_hint')} aria-label={t('users.ip_hint')} value={ipForm.ip} onChange={e => setIPForm(f => ({ ...f, ip: e.target.value }))} className="pr-9" />
-                <Tooltip content={t('users.use_current_ip')}>
-                  <button type="button" onClick={async () => { const r = await api.get<{ip:string}>('/auth/my-ip'); setIPForm(f => ({ ...f, ip: r.ip })) }} className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-blue-600" aria-label={t('users.use_current_ip')}>
-                    <Monitor className="w-4 h-4" />
-                  </button>
-                </Tooltip>
-              </div>
-              <Input placeholder={t('users.remark')} aria-label={t('users.remark')} value={ipForm.remark} onChange={e => setIPForm(f => ({ ...f, remark: e.target.value }))} className="w-28 shrink-0" />
-              <Button size="sm" aria-label={t('common.create')} onClick={saveIPWhitelist} disabled={ipLoading}><Plus className="w-4 h-4" /></Button>
-            </div>
-            {ipError && <Alert className="text-xs">{ipError}</Alert>}
-          </div>
-          <SimpleTable>
-            <SimpleTableHead>
-              <SimpleTableRow>
-                <SimpleTableHeadCell>IP</SimpleTableHeadCell>
-                <SimpleTableHeadCell>{t('users.remark')}</SimpleTableHeadCell>
-                <SimpleTableHeadCell>{t('users.status')}</SimpleTableHeadCell>
-                <SimpleTableHeadCell className="text-right">{t('common.actions')}</SimpleTableHeadCell>
-              </SimpleTableRow>
-            </SimpleTableHead>
-            <tbody>
-              {ipWhitelists.map(rule => (
-                <SimpleTableRow key={rule.id}>
-                  <SimpleTableCell><code className="text-xs">{rule.ip}</code></SimpleTableCell>
-                  <SimpleTableCell className="text-xs text-gray-500">{rule.remark || '-'}</SimpleTableCell>
-                  <SimpleTableCell>
-                    <Switch
-                      checked={rule.enabled}
-                      onCheckedChange={() => toggleIPWhitelist(rule)}
-                      aria-label={`${rule.ip} ${rule.enabled ? t('users.enabled') : t('users.disabled')}`}
-                    />
-                  </SimpleTableCell>
-                  <SimpleTableCell className="text-right">
-                    <button aria-label={t('common.delete')} onClick={() => deleteIPWhitelist(rule.id)} className="text-red-500 hover:text-red-700">
-                      <Trash2 className="w-4 h-4" />
+          <DialogBody className="space-y-4">
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2 items-center">
+                <div className="relative min-w-[180px] flex-1">
+                  <Input placeholder={t('users.ip_hint')} aria-label={t('users.ip_hint')} value={ipForm.ip} onChange={e => setIPForm(f => ({ ...f, ip: e.target.value }))} className="pr-9" />
+                  <Tooltip content={t('users.use_current_ip')}>
+                    <button type="button" onClick={async () => { const r = await api.get<{ip:string}>('/auth/my-ip'); setIPForm(f => ({ ...f, ip: r.ip })) }} className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-blue-600" aria-label={t('users.use_current_ip')}>
+                      <Monitor className="w-4 h-4" />
                     </button>
-                  </SimpleTableCell>
+                  </Tooltip>
+                </div>
+                <Input placeholder={t('users.remark')} aria-label={t('users.remark')} value={ipForm.remark} onChange={e => setIPForm(f => ({ ...f, remark: e.target.value }))} className="w-28 shrink-0" />
+                <Button size="sm" aria-label={t('common.create')} onClick={saveIPWhitelist} disabled={ipLoading}><Plus className="w-4 h-4" /></Button>
+              </div>
+              {ipError && <Alert className="text-xs">{ipError}</Alert>}
+            </div>
+            <SimpleTable>
+              <SimpleTableHead>
+                <SimpleTableRow>
+                  <SimpleTableHeadCell>IP</SimpleTableHeadCell>
+                  <SimpleTableHeadCell>{t('users.remark')}</SimpleTableHeadCell>
+                  <SimpleTableHeadCell>{t('users.status')}</SimpleTableHeadCell>
+                  <SimpleTableHeadCell className="text-right">{t('common.actions')}</SimpleTableHeadCell>
                 </SimpleTableRow>
-              ))}
-              {ipWhitelists.length === 0 && (
-                <tr><td colSpan={4} className="py-8 text-center text-gray-400 text-xs">{t('users.whitelist_empty')}</td></tr>
-              )}
-            </tbody>
-          </SimpleTable>
+              </SimpleTableHead>
+              <tbody>
+                {ipWhitelists.map(rule => (
+                  <SimpleTableRow key={rule.id}>
+                    <SimpleTableCell><code className="text-xs">{rule.ip}</code></SimpleTableCell>
+                    <SimpleTableCell className="text-xs text-gray-500">{rule.remark || '-'}</SimpleTableCell>
+                    <SimpleTableCell>
+                      <Switch
+                        checked={rule.enabled}
+                        onCheckedChange={() => toggleIPWhitelist(rule)}
+                        aria-label={`${rule.ip} ${rule.enabled ? t('users.enabled') : t('users.disabled')}`}
+                      />
+                    </SimpleTableCell>
+                    <SimpleTableCell className="text-right">
+                      <button aria-label={t('common.delete')} onClick={() => deleteIPWhitelist(rule.id)} className="text-red-500 hover:text-red-700">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </SimpleTableCell>
+                  </SimpleTableRow>
+                ))}
+                {ipWhitelists.length === 0 && (
+                  <tr><td colSpan={4} className="py-8 text-center text-gray-400 text-xs">{t('users.whitelist_empty')}</td></tr>
+                )}
+              </tbody>
+            </SimpleTable>
+          </DialogBody>
         </DialogContent>
       </Dialog>
 
