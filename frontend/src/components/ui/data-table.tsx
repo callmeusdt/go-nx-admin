@@ -100,6 +100,8 @@ export interface DataTableProps<T> {
   /** Stable id suffix used to make the page-jump input unique when several tables render. */
   paginationId?: string
   toolbar?: React.ReactNode
+  /** Optional left-aligned controls/summary rendered on the same row as toolbar. */
+  toolbarStart?: React.ReactNode
 }
 
 interface PinInfo { side: 'left' | 'right'; offset: number; edge: boolean }
@@ -155,7 +157,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     sort, defaultSort, onSortChange,
     selectable, selectedKeys = [], onSelectionChange, isRowDisabled, batchActions,
     stickyStart, stickyEnd,
-    storageKey, paginationId, toolbar,
+    storageKey, paginationId, toolbar, toolbarStart,
   } = props
   const { t } = useI18n()
   const [internalSort, setInternalSort] = useState<SortState | null>(defaultSort ?? null)
@@ -426,7 +428,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                     </button>
                   ) : col.title}
                   {lastLeaf && pickable.length > 0 && (
-                    <span className={cn('ml-2 inline-flex align-middle', visuallyHidden ? 'invisible pointer-events-none' : '')}>
+                    <span className={cn('ms-2 inline-flex align-middle', visuallyHidden ? 'invisible pointer-events-none' : '')}>
                       {renderColumnPicker(disableInteractions)}
                     </span>
                   )}
@@ -504,7 +506,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
   return (
     <div className="space-y-3">
-      {toolbar && <div className="flex flex-wrap items-center justify-end gap-2">{toolbar}</div>}
+      {(toolbarStart || toolbar) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">{toolbarStart}</div>
+          {toolbar && <div className="ms-auto flex flex-wrap items-center justify-end gap-2">{toolbar}</div>}
+        </div>
+      )}
 
       <div className="relative bg-white rounded-lg border border-gray-200 overflow-visible">
         {hasSelection && (
@@ -576,7 +583,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               )
             })}
             {rows.length === 0 && !loading && (
-              <tr><td colSpan={colSpan} className="px-4 py-8 text-left text-gray-400">{emptyText ?? t('table.empty')}</td></tr>
+              <tr><td colSpan={colSpan} className="px-4 py-8 text-start text-gray-400">{emptyText ?? t('table.empty')}</td></tr>
             )}
           </tbody>
         </table>

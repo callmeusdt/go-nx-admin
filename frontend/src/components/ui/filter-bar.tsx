@@ -7,6 +7,7 @@ export interface FilterBarProps {
   onQuery: () => void
   onReset: () => void
   children: React.ReactNode
+  presets?: React.ReactNode
   className?: string
 }
 
@@ -14,7 +15,7 @@ export interface FilterBarProps {
  * White filter card. Fields keep a fixed width and sit on the left; reset and
  * query stay on the right. Wrap each field in <FilterField> for its width.
  */
-export const FilterBar: React.FC<FilterBarProps> = ({ onQuery, onReset, children, className }) => {
+export const FilterBar: React.FC<FilterBarProps> = ({ onQuery, onReset, children, presets, className }) => {
   const { t } = useI18n()
   return (
     <form
@@ -22,10 +23,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({ onQuery, onReset, children
       onSubmit={e => { e.preventDefault(); onQuery() }}
     >
       {children}
-      <div className="ml-auto flex gap-2">
+      <div className="ms-auto shrink-0 flex items-center gap-2">
         <Button type="button" variant="outline" onClick={onReset}>{t('logs.reset')}</Button>
         <Button type="submit">{t('logs.query')}</Button>
       </div>
+      {presets !== undefined && presets !== null && (
+        <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-gray-100 pt-2">{presets}</div>
+      )}
     </form>
   )
 }

@@ -9,6 +9,8 @@ export interface SwitchProps {
   label?: React.ReactNode
   /** Secondary line under the label. */
   description?: React.ReactNode
+  /** Single-line compact layout for table cells and inline toolbars. */
+  inline?: boolean
   /** Required when there is no visible `label`. */
   'aria-label'?: string
   className?: string
@@ -18,7 +20,7 @@ export interface SwitchProps {
  * Two-state toggle for boolean options. Use it instead of a dropdown or a
  * checkbox whenever a field is only on/off.
  */
-export const Switch: React.FC<SwitchProps> = ({ checked, onCheckedChange, disabled, label, description, className, ...rest }) => {
+export const Switch: React.FC<SwitchProps> = ({ checked, onCheckedChange, disabled, label, description, inline, className, ...rest }) => {
   const control = (
     <button
       type="button"
@@ -34,12 +36,27 @@ export const Switch: React.FC<SwitchProps> = ({ checked, onCheckedChange, disabl
     >
       <span
         aria-hidden="true"
-        className={cn('inline-block h-4 w-4 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[18px]' : 'translate-x-0.5')}
+        className={cn('inline-block h-4 w-4 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[18px] rtl:-translate-x-[18px]' : 'translate-x-0.5 rtl:-translate-x-0.5')}
       />
     </button>
   )
 
   if (label === undefined && description === undefined) return <span className={cn('inline-flex', className)}>{control}</span>
+
+  if (inline) {
+    return (
+      <div className={cn('inline-flex items-center gap-2 whitespace-nowrap', className)}>
+        {control}
+        <span
+          className={cn('text-sm', disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}
+          onClick={() => !disabled && onCheckedChange(!checked)}
+        >
+          {label !== undefined && <span className="font-medium">{label}</span>}
+          {description !== undefined && <span className="ms-1.5 text-xs text-gray-400">{description}</span>}
+        </span>
+      </div>
+    )
+  }
 
   return (
     <div className={cn('flex items-start gap-3', className)}>

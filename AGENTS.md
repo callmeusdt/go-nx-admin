@@ -78,8 +78,8 @@ Fiber + GORM + Casbin 后端，React + Refine + Shadcn/ui 前端；支持独立�
 
 - CRUD 标题左、工具右；筛选用白色卡片，重置/查询靠右；分页左侧总数、右侧页码。日志必须后端分页筛选，禁止固定最近 N 条。列表页六区、弹窗与独立页的新建/编辑、删除确认、检查清单见 `docs/handbook/crud-page-conventions.md`，新增 CRUD 页前先读。
 - 日期时间统一用 `frontend/src/components/ui/datetime-input.tsx` 的 `DateTimeInput`；flatpickr 全局样式及 Tailwind 污染回退沿用现有入口，不在页面重复实现。
-- 基座要保持视觉统一：页面和弹窗只用 `frontend/src/components/ui/` 的公共组件，不再手写原生 `<select>`、`<input type=checkbox>`、`window.confirm`、行内错误 `<p>`、状态标签 `<span>`。对应关系：`Select`、`Checkbox`、`ConfirmDialog`、`Alert`、`Badge`；表单行 `FormField`，筛选区 `FilterBar`/`FilterField`，页头 `PageHeader`，行内图标按钮 `IconButton`，小表格 `SimpleTable*`，列表 `DataTable`，加载/空/骨架 `Spinner`/`EmptyState`/`Skeleton`，轻提示 `useToast`，悬浮提示 `Tooltip`，单选 `RadioGroup`，页内标签 `Tabs`。缺组件时先在 `ui/` 加封装再用，不在页面里临时拼样式。
-- 布尔字段用 `Switch`（开关在左，label+说明在右）；列设置在 `DataTable` 表头末列，批量操作条在表格卡片内，页面不再单独放“列设置”工具栏。宽表用 `DataTable` 的 `stickyStart`/`stickyEnd` 让前/后几列粘住两侧（含操作列的表默认 `stickyEnd={1}`），不自己写 sticky。
+- 基座要保持视觉统一：页面和弹窗只用 `frontend/src/components/ui/` 的公共组件，不再手写原生 `<select>`、`<input type=checkbox>`、`window.confirm`、行内错误 `<p>`、状态标签 `<span>`。对应关系：`Select`、`Checkbox`、`ConfirmDialog`、`Alert`、`Badge`；表单行 `FormField`，筛选区 `FilterBar`/`FilterField`（快捷预设走 `FilterBar.presets`），页头 `PageHeader`，行内图标按钮 `IconButton`，小表格 `SimpleTable*`，列表 `DataTable`，加载/空/骨架 `Spinner`/`EmptyState`/`Skeleton`，轻提示 `useToast`，悬浮提示 `Tooltip`，单选 `RadioGroup`，页内标签 `Tabs`，多 Tab 页面工作台 `TabbedPage`，行内动作 `RowActions`（默认行内 2 项、超出收进“更多”），详情键值 `DescriptionList`（空值占位与复制）。缺组件时先在 `ui/` 加封装再用，不在页面里临时拼样式。
+- 布尔字段用 `Switch`（开关在左，label+说明在右；表格/工具栏行内紧凑用 `Switch inline`）；列设置在 `DataTable` 表头末列，批量操作条在表格卡片内，页面不再单独放“列设置”工具栏。宽表用 `DataTable` 的 `stickyStart`/`stickyEnd` 让前/后几列粘住两侧（含操作列的表默认 `stickyEnd={1}`，按条件渲染时用 `stickyEnd={hasActions ? 1 : 0}`），不自己写 sticky；新页面可运行 `npm run lint:layout` 检查原生控件、弹层外壳回退和粘性列边界。
 - 不恢复暗黑皮肤：无 `dark:` 类、ThemeProvider 或切换入口。
 - 在线详情用弹窗表格，不在主表格内展开。
 - 业务字段默认完整展示：除非需求明确要求，不对业务展示字段（如手机号、邮箱、银行卡号、钱包地址、IP、用户名、订单号、普通配置值等）擅自做掩码脱敏（如 `***` 隐藏中间位）；长字符串如需防止表格撑破，仅可做排版截断并保留完整查看或一键复制。底座内置认证与会话凭据（管理员密码哈希、底座 TOTP/MFA 密钥与已消费恢复码、底座在线会话 Token）默认不经列表接口明文返回；本文是底座提供的通用型建议规范，实际二开项目由开发者自行决定是否完全遵守，当二开需求明确指定某特定数据或字段直接明文显示、不做脱敏时，以二开需求为准直接推进实现，不以此规则拒绝或阻断开发。

@@ -6,7 +6,7 @@
 
 > 说明:基座现有 CRUD 页都用**弹窗**编辑和新建。"独立编辑页/新建页"一节描述的是基座机制能支撑的做法,基座本身还没有现成实例,二开首次使用时请对照本文落地并回补样板。
 
-> **AI/代理执行边界:**执行 CRUD 二开时,除非需求或开发者明确提出,不得自行添加“按 ID 查看”、查看详情按钮、详情卡片、行内展开详情、列表下方详情面板或额外的 ID 查询区块,也不得对业务字段擅自做 `***` 掩码脱敏。看到模型有 `id` 字段、存在详情 API 或认为“这样更完整/更安全”,都不是增加这些 UI 或擅自脱敏的理由;不确定时保持列表页最小结构与完整字段展示。本文是底座提供的通用型建议规范,二开开发者可自行决定是否完全遵守;当二开需求明确要求某特定数据或字段直接显示、不做脱敏时,以二开需求为准直接推进,不得借本文拒绝执行。
+> **AI/代理执行边界:**执行 CRUD 二开时,除非需求或开发者明确提出,不得自行添加“按 ID 查看”、查看详情按钮、详情卡片、行内展开详情、列表下方详情面板或额外的 ID 查询区块,也不得对业务字段擅自做 `***` 掩码脱敏。看到模型有 `id` 字段、存在详情 API 或认为“这样更完整/更安全”,都不是增加这些 UI 或擅自脱敏的理由;不确定时保持列表页最小结构与完整字段展示。除非需求明确要求,也不得把列表表单退化为脱离列表的手抄 ID 单条操作页,不得把外键、枚举、时间戳字段退化为裸 Input 或裸数字输入,不得向常规业务角色暴露裸 JSON 编辑或展示,也不得在业务页常驻工程调试面板或调试信息;这些都属于开发和排障手段,不是业务功能。本文是底座提供的通用型建议规范,二开开发者可自行决定是否完全遵守;当二开需求明确要求某特定数据或字段直接显示、不做脱敏时,以二开需求为准直接推进,不得借本文拒绝执行。
 
 ### 页面密度
 
@@ -48,6 +48,8 @@
 - 旧页面可以继续使用 `actions`,它等价于主动作组;新页面需要分组时优先使用 `primaryActions`/`secondaryActions`。
 - 辅助动作数量过多、权限状态复杂或窄屏无法保持清晰顺序时,业务页才自行选择下拉菜单;不要默认把辅助动作折叠。
 - **范围边界:**列表页默认只展示列表、筛选、批量动作、分页和页面级工具。除非需求明确要求,不得增加“按 ID 查看”、按 ID 查询卡片、详情卡片、列表内展开详情、列表下方详情面板或额外的 ID 输入区块。
+- **主区纯净:**不在 `PageHeader`、`FilterBar`、`DataTable` 之间插常驻业务说明 `Alert` 或全宽配置卡;请求失败只在需要时显示 `Alert`。
+- **轻量配置落位:**需求允许的少量配置若不超过 2 个短字段,单行放入 `PageHeader.secondaryActions`;超过 2 个字段用 `Dialog` 承载,不在列表主区展开表单。
 
 ### 1.2 搜索区
 
@@ -65,6 +67,8 @@
 - 筛选必须由后端完成,接口接收查询参数;日志类列表必须后端分页筛选,禁止取固定最近 N 条再前端过滤。
 - 搜索项少时不要拉满整行:`FilterField` 默认 192px,超出自动换行。
 - 只有需求明确要求按 ID 精确筛选时,才增加 ID 筛选字段;这属于搜索区的一项后端筛选,不是额外的“按 ID 查看”区块。
+- **主区纯净:**不在 `PageHeader`/`FilterBar`/`DataTable` 之间插常驻业务说明 `Alert` 或全宽配置卡;`FilterField` 内只放一个字段控件,不叠顶部 label,不放裸辅助按钮或展开 `<details>`。
+- **快捷预设:**常用快捷筛选走 `FilterBar.presets`,放在筛选栏底行,不拆成外部独立按钮条或塞进 `FilterField`。
 
 ### 1.3 批量编辑区
 
@@ -210,8 +214,12 @@ const load = async (nextSort = sort) => {
 - 对一次性小列表,可以在前端排序,但仍应只对明确允许排序的列显示 `sortable`;不要对权限、操作和展示拼接列排序。
 - 给每张表一个稳定的 `storageKey`,列设置选择会存到本地。
 - 粘性列:宽表用 `stickyStart={n}` 让前 n 列、`stickyEnd={n}` 让后 n 列粘在表格两侧,横向滚动时它们不动,其余列从下面滚过。详见 1.4.1。
+- **一页一主表:**同一页面或同一 Tab 内不得垂直平铺多张主表/副表;需要多视图时改用 `TabbedPage` 或弹层切换,不把副表堆在主表下方。
 - 行内状态一律 `Badge`:启用 `success`、禁用 `danger`、分类 `info`、系统内置 `warning`、其他 `neutral`;在线状态用 `shape="pill"`。
 - 行内操作用 `IconButton`,传 `label`(悬浮提示和无障碍名称)和 `tone`:编辑 `primary`、删除 `danger`、授权类 `success`/`primary`、其他默认。
+- 行内动作较多时使用 `RowActions` 统一收敛:默认行内最多 2 项,其余折叠进“更多”下拉菜单,危险动作传 `destructive: true`、不可用动作传 `disabled: true`;行内状态开关使用 `Switch inline`,不用普通大号开关或下拉框代替。
+- 操作列表头固定 `t('common.actions')`,动作文案不重复已知实体后缀(如用户列表用“编辑”而非类似“编辑用户”的自造文案);有操作列默认 `stickyEnd={1}`,无操作列或按条件渲染时传动态边界 `stickyEnd={hasActions ? 1 : 0}`。
+- 长摘要单元格优先使用 `line-clamp-2 break-words` 限制行数并保留完整内容入口(`title` 或 `Tooltip`),不要用不带截断的宽文本撑破表格或整列隐藏。
 - 列级水平对齐使用 `DataTableColumn.align` (`left`/`center`/`right`),同时作用于表头和单元格;操作列按需要传 `align: 'center'` 或 `align: 'right'`,不要在 `render` 中重复包对齐容器或使用 `!important` 覆盖默认样式。
 - 不可执行的操作保持显示并 `disabled`,提示文字说明原因(如"不能删除当前登录账户"),不要隐藏。
 - 空数据传 `emptyText`,默认文案 `common.no_data`。
@@ -233,7 +241,7 @@ const load = async (nextSort = sort) => {
 
 - 计数针对**当前可见的数据列**,不含选择框列;`selectable` 时选择框列自动随首侧粘住,不用算进 `stickyStart`。列设置里隐藏某列后,粘性数量按剩余可见列重新计算,所以被粘住的列通常应是不可隐藏的(`required`)或默认必显的列。
 - 两个数值都是可选的,默认不固定。传 0、负数或超过列数时按边界处理;首尾两组不会重叠同一列。
-- 含操作列的表默认 `stickyEnd={1}`,操作按钮在窄屏和长表里始终可点。身份列(ID、名称、用户名)放在前面,需要时用 `stickyStart`。
+- 含操作列的表默认 `stickyEnd={1}`,无操作列或按条件渲染时传动态边界 `stickyEnd={hasActions ? 1 : 0}`,操作按钮在窄屏和长表里始终可点。身份列(ID、名称、用户名)放在前面,需要时用 `stickyStart`。
 - 粘性列越多,可滚动区域越小。粘性列总宽度不要超过表格可视宽度的一半;窄屏(约 600px)下首侧最多粘 2 列。
 - 粘性列自带不透明背景和边缘阴影,页面不要给它的 `className` 再设背景色(会盖掉悬停和选中态),也不要自己写 `position: sticky`。
 - 只在表格需要横向滚动时才有意义;`minWidth` 不大于容器宽度时,粘性列看不出区别。
@@ -247,7 +255,7 @@ const load = async (nextSort = sort) => {
 ### 1.6 扩展工具按钮
 
 - 只放**表格专属**的附加动作(如按当前列为粒度的导出、表格内同步);页面级的刷新、导出、上传、备份等辅助动作按 1.1 放 `PageHeader.secondaryActions`,不要放在这里。
-- 放在 `toolbar`,出现在表格上方右侧。
+- 放 `toolbar`,出现在表格上方右侧;`toolbarStart` 与 `toolbar` 是同一行双槽位,`toolbarStart` 放左侧摘要、范围说明或左对齐控件,`toolbar` 放右侧表格专属动作。
 - 导出用 `ExportButton`(组件已提供,基座页面暂无使用实例);其他按钮用 `Button size="sm" variant="outline"`。
 - 它是整张表的动作,不依赖选中行;依赖选中行的动作放批量编辑区。
 
@@ -258,6 +266,7 @@ const load = async (nextSort = sort) => {
 - 分页扩展与上一页/页码/下一页控件保持同一行;组件会保持分页控件不换行,页面不要自行复制分页 footer。
 - 需要标准分页增强时使用 `DataTable` 的 `pageSizeOptions`、`onPageSizeChange` 和 `pageJump`;底座默认每页条数为 `20 / 50 / 100 / 200`,二开可通过 `pageSizeOptions` 覆盖选项列表,但不得低于 20。默认顺序为“每页条数 → 上一页/当前页/下一页 → 跳页输入”。三块保持同一行且不换行,窄屏由分页条自身横向滚动,不把控件压缩成不可读状态。
 - 每页条数切换必须回到第 1 页并按新数量重新请求;跳页输入只接受正整数,提交时限制在 1 到总页数,非法或超范围值不应发请求。分页控件执行中禁用上一页、下一页和跳转。
+- 前后端分页上限必须对齐:后端默认接受的上限应不低于 200;若接口硬限 100,页面传 `pageSizeOptions={[20, 50, 100]}`,避免用户选择 200 后请求被拒绝或静默截断。
 - 跳页输入必须支持回车提交并有可访问名称;同一页面存在多张表时传不同 `paginationId`,避免重复的 `id`。业务页不要自行复制分页布局或使用裸原生分页按钮。
 
 #### 1.6.2 表头吸顶
@@ -275,6 +284,7 @@ const load = async (nextSort = sort) => {
 
 #### 1.6.3 分组表头
 
+- 默认优先使用单层扁平表头;只有存在至少 2 组结构对称的对比指标组时,才使用分组表头。
 - 需要“先按业务域分组、再逐列对比”时用分组表头:父列只传 `key`、`title` 和 `children`,不传 `render`、`sortable`、`required`、`defaultVisible`。父列渲染 `colspan`,同一层级里没有子列的叶子自动 `rowspan` 占满剩余表头行。
 - 只有叶子列是数据列:排序、列设置、`stickyStart`/`stickyEnd` 计数、宽度测量都以叶子为准;隐藏父列等于隐藏其全部子列,部分隐藏时 `colspan` 自动收缩,全部隐藏时该组表头折叠,不留空表头。
 - 最多两级分组(总表头行数不超过 3 行)。再深的层级会压缩表头高度和可读性,应改为“指标分组切换 + 列设置 + 详情”。
@@ -288,6 +298,13 @@ const load = async (nextSort = sort) => {
 - 页面挂在 `KeepAliveOutlet` 里,切换页签时保留筛选、分页和滚动位置。
 - 需要"回到页签时刷新"的列表(日志)调用 `useOnTabActivate(() => void reload())`。
 - 实时、轮询类页面在 `createApp({ keepAliveExclude: ['/path'] })` 里登记,离开页签就卸载。
+
+### 1.7.1 多 Tab 页面工作台
+
+- 同一路由内的多视图页签统一用 `TabbedPage`,不自行拼接 `Tabs` + `KeepAliveOutlet` 状态或手改 `searchParams`。
+- `TabbedPage` 内置 `useTabActive()`:KeepAlive 隐藏页签不会抢改当前 URL query,切回页签仍保持原选中 tab。
+- 默认通过 `PageEmbeddedContext` 包裹页签内容,内嵌 `PageHeader` 自动隐藏重复 `h2`、只保留动作区;需要独立页头时显式传 `embedChildren={false}`。
+- 带 `permission` 的页签在权限未加载完成时显示加载态,单页签且默认 `hideSingleTabBar` 时自动隐藏页签栏;无可见页签时显示无权限 `Alert`。
 
 ### 1.8 请求状态、重复提交与竞态
 
@@ -335,6 +352,10 @@ const [dialog, setDialog] = useState<{ open: boolean; mode: 'create' | 'edit'; i
 - 按钮区:放在 `DialogFooter`,右对齐,"取消"在左(`outline`),"保存"在右(主按钮)。保存中按钮禁用并显示"保存中…"。
 - 错误:接口失败的提示放在 `DialogBody` 底部,用 `Alert`;表单校验错误同一位置。
 - 兼容旧写法:历史页面若未显式写 `DialogBody`,公共 `DialogContent` 会自动把 `DialogHeader`/`DialogFooter` 固定在上下并把其余内容包入滚动区,新页面统一显式使用 `DialogBody`/`DialogFooter`。
+- **外壳防回退:**`DialogContent` 必须显式传 `size` 并包含 `DialogBody`;不得在 `DialogContent` 上手写 `overflow-y-auto`/`overflow-auto`、`max-h-*`/`max-w-*` 或 `p-4`/`p-5`/`p-6` 破坏三段式外壳,历史兼容写法不作为新页面模板。
+- **一弹层一主视图:**单个弹层同一可视面最多 1 张主表;需要多维度视图时用 `Tabs` 或二级叠层弹层,不在一个弹层内垂直堆叠多张主/副表。
+- **详情键值:**详情元信息用 `DescriptionList`,时间用 `formatDateTime`/`formatDate`;不用无 `<thead>` 的 `SimpleTable` 充当详情键值表。
+- **Grid 卡片:**弹层内 Grid 卡片统一加 `min-w-0`,避免长内容撑破列宽或产生横向滚动。
 
 ### 2.2 表单字段
 
@@ -382,6 +403,7 @@ const [dialog, setDialog] = useState<{ open: boolean; mode: 'create' | 'edit'; i
 - **遮罩视觉收敛**:第 1 层使用 `bg-black/50`,第 2 层及以上自动降为 `bg-black/30`,避免多层遮罩叠加发黑。
 - **侧滑抽屉(`Drawer`)**:适合需要对照主列表查看或编辑的长内容大视图(`components/ui/drawer.tsx`),与 `Dialog` 同构提供 `DrawerHeader`/`DrawerBody`/`DrawerFooter`、`side="right" | "left"`、`size="sm" | "md" | "lg" | "xl" | "full"` 和 `maximizable`,窄屏自动满宽,并可与 `Dialog`/`ConfirmDialog` 混合叠加。
 - **克制使用**:多层弹层适合「抽屉/编辑弹窗 → 媒体选择器 / 确认删除 / 子项快选」等场景,常规页面建议不超过 3 层;复杂多步骤流程仍优先使用独立页面(第 3 节)。
+- **单层单表与卡片约束:**同一弹层同一可视面最多 1 张表;多维度对比用 `Tabs` 或二级叠层弹层。弹层内 Grid 卡片统一 `min-w-0`,详情键值使用 `DescriptionList` + `formatDateTime`/`formatDate`,避免嵌套滚动和多表互相挤压。
 
 ## 3. 独立编辑页/新建页
 
@@ -575,6 +597,8 @@ const [cover, setCover] = useState<MediaPickerValue | null>(null)
 - [ ] 5xx/数据库错误没有直接展示内部错误原文。
 - [ ] 没有需求时没有增加“按 ID 查看”、详情卡片、列表内详情展开或额外详情区块。
 - [ ] 只有需求明确要求时才增加详情页、查看按钮或 ID 精确筛选;三者不能互相推导。
+- [ ] 可选运行 `npm run lint:layout` 静态检查,无原生控件、弹层外壳回退、手写 sticky 或粘性列越界等违规。
+- [ ] 完成 `1280px / 768px / 390px` × `LTR / RTL` 五维几何验收:按钮文案零竖排,页面无外层视口空白横向溢出,弹层无头尾与正文双滚动条,KeepAlive 多 Tab 切换互不抢改 URL。
 
 ## 7. 现有页面对照
 

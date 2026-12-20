@@ -14,7 +14,7 @@ export const SimpleTableRow: React.FC<React.HTMLAttributes<HTMLTableRowElement>>
   <tr className={cn('border-b border-gray-100 last:border-0', className)} {...props} />
 )
 export const SimpleTableHeadCell: React.FC<React.ThHTMLAttributes<HTMLTableCellElement>> = ({ className, ...props }) => (
-  <th className={cn('px-3 py-2 text-left font-medium text-gray-600', className)} {...props} />
+  <th className={cn('px-3 py-2 text-start font-medium text-gray-600 whitespace-nowrap', className)} {...props} />
 )
 export const SimpleTableCell: React.FC<React.TdHTMLAttributes<HTMLTableCellElement>> = ({ className, ...props }) => (
   <td className={cn('px-3 py-2', className)} {...props} />

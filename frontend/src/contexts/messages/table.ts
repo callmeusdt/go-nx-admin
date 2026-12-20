@@ -1,6 +1,7 @@
 export const tableMessages: Record<string, Record<string, string>> = {
   "zh-CN": {
     "table.columns": "列设置",
+    "table.more_actions": "更多操作",
     "table.selected": "已选 {count} 项",
     "table.clear_selection": "取消选择",
     "table.select_all": "选择本页全部",
@@ -37,6 +38,7 @@ export const tableMessages: Record<string, Record<string, string>> = {
   },
   "en-US": {
     "table.columns": "Columns",
+    "table.more_actions": "More actions",
     "table.selected": "{count} selected",
     "table.clear_selection": "Clear selection",
     "table.select_all": "Select all on this page",
@@ -73,6 +75,7 @@ export const tableMessages: Record<string, Record<string, string>> = {
   },
   "zh-TW": {
     "table.columns": "欄位設定",
+    "table.more_actions": "更多操作",
     "table.selected": "已選 {count} 項",
     "table.clear_selection": "取消選取",
     "table.select_all": "選取本頁全部",
@@ -109,6 +112,7 @@ export const tableMessages: Record<string, Record<string, string>> = {
   },
   "es": {
     "table.columns": "Columnas",
+    "table.more_actions": "Más acciones",
     "table.selected": "{count} seleccionados",
     "table.clear_selection": "Borrar selección",
     "table.select_all": "Seleccionar todo en esta página",
@@ -145,6 +149,7 @@ export const tableMessages: Record<string, Record<string, string>> = {
   },
   "vi": {
     "table.columns": "Cột",
+    "table.more_actions": "Thêm thao tác",
     "table.selected": "Đã chọn {count}",
     "table.clear_selection": "Bỏ chọn",
     "table.select_all": "Chọn tất cả trên trang này",

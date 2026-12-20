@@ -45,7 +45,7 @@ export const Layout: React.FC<{ options?: LayoutOptions; headerSlot?: React.Reac
 
           <TabBar />
 
-          <div className="ml-auto shrink-0 flex items-center gap-2">
+          <div className="ms-auto shrink-0 flex items-center gap-2">
             {headerSlot}
             <GlobalTools />
             <UserMenu />

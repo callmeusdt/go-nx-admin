@@ -255,7 +255,8 @@ cat > "$FRONTEND_DIR/package.json" << PKGJSON
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint:layout": "node ../go-nx-admin/frontend/scripts/layout-lint.mjs src/pages"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.0.4",
