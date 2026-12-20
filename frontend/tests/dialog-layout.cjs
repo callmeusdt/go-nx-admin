@@ -7,8 +7,8 @@ try {
 const { firefox } = playwright
 const assert = require('node:assert/strict')
 
-const base = process.env.NX_DIALOG_QA_URL || 'http://172.18.0.1:8001'
-if (!/^http:\/\/(127\.0\.0\.1|172\.18\.0\.1):\d+$/.test(base)) throw Error('Local test fixture URL required')
+const base = process.env.NX_DIALOG_QA_URL || 'http://127.0.0.1:8001'
+if (!/^http:\/\/(127\.0\.0\.1):\d+$/.test(base)) throw Error('Local test fixture URL required')
 
 async function rect(locator) {
   return locator.evaluate(el => {

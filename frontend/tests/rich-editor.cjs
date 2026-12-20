@@ -1,8 +1,8 @@
 // Use the shared Playwright runner against an isolated Vite fixture server.
 const { firefox } = require('playwright')
 const assert = require('node:assert/strict')
-const base = process.env.NX_EDITOR_QA_URL || 'http://172.18.0.1:19514'
-if (!/^http:\/\/(127\.0\.0\.1|172\.18\.0\.1):\d+$/.test(base)) throw new Error('Local test fixture URL required')
+const base = process.env.NX_EDITOR_QA_URL || 'http://127.0.0.1:19514'
+if (!/^http:\/\/(127\.0\.0\.1):\d+$/.test(base)) throw new Error('Local test fixture URL required')
 ;(async () => {
   const browser = await firefox.launch({ headless: true })
   try {

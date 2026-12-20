@@ -88,10 +88,10 @@ Fiber + GORM + Casbin 后端，React + Refine + Shadcn/ui 前端；支持独立�
 
 - 运行配置用根目录 `config.yaml`，模板为 `config.example.yaml`；环境变量覆盖对应配置。数据库支持 SQLite/MySQL/Postgres，默认 SQLite 路径 `data/nx.db` 相对工作目录。
 - `serve` 会自动迁移、建表及写种子，不能当只读健康检查。`jwt.secret` 留空时首次启动自动生成 32 字节随机密钥写入 `jwt.secret_file`（默认 `data/jwt.secret`，0600），之后一直复用（它是运行状态，与 `data/nx.db` 同属需备份的数据；**运维必须备份 `data/jwt.secret`**，丢失会重新生成并使全部登录失效；不回写 `config.yaml`，因其常为只读/受审计）；显式值（配置或 `NX_JWT_SECRET`）优先，多实例须共用同一显式值，须≥32字节，已发布的默认值视为未设置。应用**不挂** Fiber 的 CORS 中间件、不输出任何 `Access-Control-*` 头（避免与 nginx 叠加出 `*, *` 这类重复值），CORS 一律由反向代理负责；`cors.origins` 仅为兼容旧配置保留，配置了会在启动日志警告“已忽略”。`Run` 启动先创建 `data`、`logs`、上传目录、自定义 SQLite 路径与密钥文件的父目录（`app.RequiredDirs`，`reset-password` 同样先建目录），全新部署无需预建目录。`config.Validate()` 为 `Run` 与 `NewRuntime` 共用；`NewRuntime` 不写文件，要同样的“生成一次”行为的二开项目调用 `app.EnsureJWTSecret(path)`。`config.Load` 返回 error（YAML/环境变量格式错误不再静默回落默认值，布尔变量用 ParseBool）。首次种子管理员 `admin` 使用随机初始密码，仅在启动日志打印一次且 `must_change_password=true`；`reset-password` 不带密码时同样随机生成并强制改密、踢掉其在线会话。
-- 后端 `server.host/port` 或 `NX_SERVER_HOST/PORT` 控制监听，默认 `127.0.0.1:19500`（本机验收可设 `NX_SERVER_HOST=172.18.0.1`）；健康入口 `/health`。
+- 后端 `server.host/port` 或 `NX_SERVER_HOST/PORT` 控制监听，默认 `127.0.0.1:19500`（本机验收统一使用 `127.0.0.1`）；健康入口 `/health`。
 - Vite 默认 `127.0.0.1:5173`，`VITE_HOST` 覆盖 host，`VITE_API_TARGET` 覆盖 `/api` 代理目标（默认 `http://127.0.0.1:19500`）。`backend/cmd/frontend/dist/.gitkeep` 与 `frontend/dist/.gitkeep` 入库，保证新克隆不先构建前端也能 `go build`；`make build-frontend` 用 `npm ci`，`Makefile` 不再执行 `go mod tidy`。运行前读 manifest/lock、Makefile，避免照搬二开项目命令。
 - 常用入口：`make build-frontend` 构建并复制 embed 资源，`make dev-frontend` 热更新，`make build` 完整构建，`./nx-admin serve` 启动。密码重置命令会写数据，仅在授权内使用。
-- 测试监听约定（本机验收用，开发者在浏览器里看效果）：开始改动前代理主动拉起并告知访问地址；push 完成后再关闭。后端在 `backend/` 下 `NX_SERVER_HOST=172.18.0.1 go run ./cmd serve`（`172.18.0.1:19500`，会建表写种子，初始 admin 密码见启动日志）；前端在 `frontend/` 下 `VITE_HOST=172.18.0.1 npx vite --port 8001 --strictPort`（5173 常被其他项目占用，不要抢）。关闭按端口查进程号后精确 `kill <pid>`，不用 `pkill -f`（会匹配到自身命令行）。只在用户明确要求停时提前关闭；运行日志、数据库和构建产物写到仓库外或已忽略路径，不进 git。
+- 测试监听约定（本机验收用，开发者在浏览器里看效果）：开始改动前代理主动拉起并告知访问地址；push 完成后再关闭。后端在 `backend/` 下 `NX_SERVER_HOST=127.0.0.1 go run ./cmd serve`（`127.0.0.1:19500`，会建表写种子，初始 admin 密码见启动日志）；前端在 `frontend/` 下 `VITE_HOST=127.0.0.1 npx vite --port 8001 --strictPort`（5173 常被其他项目占用，不要抢）。关闭按端口查进程号后精确 `kill <pid>`，不用 `pkill -f`（会匹配到自身命令行）。只在用户明确要求停时提前关闭；运行日志、数据库和构建产物写到仓库外或已忽略路径，不进 git。
 
 ## Submodule 构建
 
