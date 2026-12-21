@@ -15,7 +15,25 @@ import { tableMessages } from './messages/table'
 import { passwordMessages } from './messages/password'
 import { notifyMessages } from './messages/notify'
 
-export interface Language { locale: string; label: string; flag?: string }
+export type TextDirection = 'ltr' | 'rtl'
+
+export interface Language {
+  locale: string
+  label: string
+  flag?: string
+  /** Optional explicit text direction. Omitted values auto-detect common RTL locales. */
+  dir?: TextDirection
+}
+
+const RTL_PRIMARY_SUBTAGS = new Set(['ar', 'fa', 'he', 'iw', 'ps', 'sd', 'ug', 'ur', 'yi'])
+
+/** Resolve effective writing direction for a locale tag, preferring an explicit Language.dir override. */
+export function resolveLocaleDir(locale: string, explicitDir?: TextDirection): TextDirection {
+  if (explicitDir === 'ltr' || explicitDir === 'rtl') return explicitDir
+  const primary = locale.trim().toLowerCase().split(/[-_]/)[0]
+  return RTL_PRIMARY_SUBTAGS.has(primary) ? 'rtl' : 'ltr'
+}
+
 export interface I18nOptions {
   languages?: Language[]
   messages?: Record<string, Record<string, string>>
@@ -42,6 +60,7 @@ const routeKeys: Record<string, string> = {
 
 const I18nContext = createContext<{
   locale: string
+  dir: TextDirection
   languages: Language[]
   setLocale: (locale: string) => void
   t: (key: string) => string
@@ -97,7 +116,12 @@ export const I18nProvider: React.FC<{ children: React.ReactNode; options?: I18nO
     const key = routeKeys[path] ?? (fallback === '后台管理' ? 'sidebar.backend' : fallback === '系统管理' ? 'sidebar.system' : undefined)
     return key ? t(key) : fallback
   }, [locale, options?.messages, t])
-  useEffect(() => { document.documentElement.lang = locale }, [locale])
+  const currentLanguage = languages.find(item => item.locale === locale)
+  const dir = resolveLocaleDir(locale, currentLanguage?.dir)
+  useEffect(() => {
+    document.documentElement.lang = locale
+    document.documentElement.dir = dir
+  }, [locale, dir])
 
-  return <I18nContext.Provider value={{ locale, languages, setLocale: updateLocale, t, routeLabel }}>{children}</I18nContext.Provider>
+  return <I18nContext.Provider value={{ locale, dir, languages, setLocale: updateLocale, t, routeLabel }}>{children}</I18nContext.Provider>
 }

@@ -9,9 +9,11 @@ import { Input } from '../../components/ui/input'
 import { Select } from '../../components/ui/select'
 import { DateTimeInput } from '../../components/ui/datetime-input'
 import { DataTable } from '../../components/ui/data-table'
+import { Spinner } from '../../components/ui/spinner'
 import { useI18n } from '../../contexts/i18n-context'
 import { useOnTabActivate } from '../../components/layout/keep-alive'
 import { formatTimestamp } from '../../lib/date-time'
+import { hasPermission, useMyPermissionsState } from '../../dashboard/permissions'
 
 const methodVariants: Record<string, 'info' | 'success' | 'warning' | 'danger'> = {
   GET: 'info',
@@ -22,6 +24,8 @@ const methodVariants: Record<string, 'info' | 'success' | 'warning' | 'danger'> 
 
 export const AuditLogsPage: React.FC = () => {
   const { t, locale } = useI18n()
+  const { granted, loaded: permsLoaded } = useMyPermissionsState()
+  const canView = permsLoaded && hasPermission(granted, 'audit:view')
   const [logs, setLogs] = useState<AuditLog[]>([])
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -47,8 +51,33 @@ export const AuditLogsPage: React.FC = () => {
     }
   }, [filters, page, pageSize])
 
-  useEffect(() => { fetchLogs(1) }, [])
-  useOnTabActivate(() => { void fetchLogs(page) })
+  useEffect(() => {
+    if (!canView) {
+      setLogs([])
+      setTotal(0)
+      return
+    }
+    void fetchLogs(1)
+  }, [canView])
+  useOnTabActivate(() => { if (canView) void fetchLogs(page) })
+
+  if (!permsLoaded) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={t('audit_logs.title')} />
+        <Spinner label={t('common.loading')} />
+      </div>
+    )
+  }
+
+  if (!canView) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={t('audit_logs.title')} />
+        <Alert>{t('ui.no_permission')}</Alert>
+      </div>
+    )
+  }
 
 
   return (
@@ -91,17 +120,17 @@ export const AuditLogsPage: React.FC = () => {
         emptyText={t('audit_logs.empty')}
         columns={[
           { key: 'id', title: 'ID', className: 'text-gray-500' },
-          { key: 'operator', title: t('audit_logs.operator'), label: t('audit_logs.operator'), className: 'font-medium' },
-          { key: 'path', title: t('audit_logs.path'), label: t('audit_logs.path'), className: 'text-xs font-mono text-gray-600' },
+          { key: 'operator', title: t('audit_logs.operator'), label: t('audit_logs.operator'), className: 'font-medium', render: log => <bdi dir="ltr">{log.operator}</bdi> },
+          { key: 'path', title: t('audit_logs.path'), label: t('audit_logs.path'), className: 'text-xs font-mono text-gray-600', render: log => <bdi dir="ltr">{log.path}</bdi> },
           {
             key: 'method', title: t('logs.method'), label: t('logs.method'),
             render: log => (
-              <Badge variant={methodVariants[log.method] || 'neutral'} className="font-mono">{log.method}</Badge>
+              <Badge variant={methodVariants[log.method] || 'neutral'} className="font-mono"><bdi dir="ltr">{log.method}</bdi></Badge>
             ),
           },
-          { key: 'ip', title: 'IP', className: 'text-gray-500 text-xs' },
-          { key: 'duration', title: t('logs.duration'), label: t('logs.duration'), className: 'text-gray-500 text-xs', render: log => `${log.duration}μs` },
-          { key: 'created_at', title: t('logs.time'), label: t('logs.time'), className: 'text-gray-500 text-xs', render: log => formatTimestamp(log.created_at, locale) },
+          { key: 'ip', title: 'IP', className: 'text-gray-500 text-xs', render: log => <bdi dir="ltr">{log.ip || '-'}</bdi> },
+          { key: 'duration', title: t('logs.duration'), label: t('logs.duration'), className: 'text-gray-500 text-xs', render: log => <bdi dir="ltr">{`${log.duration}μs`}</bdi> },
+          { key: 'created_at', title: t('logs.time'), label: t('logs.time'), className: 'text-gray-500 text-xs', render: log => <bdi dir="ltr">{formatTimestamp(log.created_at, locale)}</bdi> },
         ]}
       />
     </div>

@@ -17,12 +17,25 @@ import { IconButton } from '../../components/ui/icon-button'
 import { SimpleTable, SimpleTableHead, SimpleTableRow, SimpleTableHeadCell, SimpleTableCell } from '../../components/ui/table'
 import { Switch } from '../../components/ui/switch'
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
-import { DataTable } from '../../components/ui/data-table'
+import { DataTable, type DataTableColumn } from '../../components/ui/data-table'
+import { Spinner } from '../../components/ui/spinner'
 import { useBatch, BatchSummary, batchDelete, batchSetStatus } from '../../hooks/use-batch'
 import { formatTimestamp, formatTimestampDate } from '../../lib/date-time'
+import { hasPermission, useMyPermissionsState } from '../../dashboard/permissions'
 
 export const UsersPage: React.FC = () => {
   const { t, locale } = useI18n()
+  const { granted, loaded: permsLoaded } = useMyPermissionsState()
+  const canList = permsLoaded && hasPermission(granted, 'users:list')
+  const canListRoles = permsLoaded && hasPermission(granted, 'roles:list')
+  const canCreate = permsLoaded && hasPermission(granted, 'users:create')
+  const canEdit = permsLoaded && hasPermission(granted, 'users:edit')
+  const canDelete = permsLoaded && hasPermission(granted, 'users:delete')
+  const canClearMfa = permsLoaded && hasPermission(granted, 'users:mfa')
+  const canWhitelist = permsLoaded && hasPermission(granted, 'users:whitelist')
+  const canKick = permsLoaded && hasPermission(granted, 'online:kick')
+  const canBatch = canEdit || canDelete
+  const hasActions = canEdit || canWhitelist || canClearMfa || canDelete
   const [users, setUsers] = useState<User[]>([])
   const [roles, setRoles] = useState<Role[]>([])
   const [loading, setLoading] = useState(true)
@@ -48,6 +61,7 @@ export const UsersPage: React.FC = () => {
   }, [applied])
 
   const fetchUsers = useCallback(async () => {
+    setLoadFailed(false)
     try {
       const res = await api.get<{ data: User[] }>(usersURL())
       setUsers(res.data)
@@ -59,15 +73,28 @@ export const UsersPage: React.FC = () => {
   }, [usersURL])
 
   const fetchRoles = useCallback(async () => {
-    try { const res = await api.get<{ data: Role[] }>('/roles'); setRoles(res.data) } catch { setLoadFailed(true) }
+    try { const res = await api.get<{ data: Role[] }>('/roles'); setRoles(res.data) } catch { /* Optional for users:list-only principals */ }
   }, [])
 
   const fetchCurrentUser = useCallback(async () => {
-    try { const res = await api.get<{ id: number }>('/auth/me'); setCurrentUserId(res.id) } catch { setLoadFailed(true) }
+    try { const res = await api.get<{ id: number }>('/auth/me'); setCurrentUserId(res.id) } catch { /* Non-fatal if profile endpoint is restricted */ }
   }, [])
 
-  useEffect(() => { fetchRoles(); fetchCurrentUser() }, [fetchRoles, fetchCurrentUser])
-  useEffect(() => { fetchUsers() }, [fetchUsers])
+  useEffect(() => {
+    if (!canList) {
+      setUsers([])
+      setSelected([])
+      return
+    }
+    void fetchCurrentUser()
+    if (canListRoles) void fetchRoles()
+    else setRoles([])
+  }, [canList, canListRoles, fetchRoles, fetchCurrentUser])
+
+  useEffect(() => {
+    if (!canList) return
+    void fetchUsers()
+  }, [canList, fetchUsers])
 
   const batch = useBatch(succeeded => {
     setSelected(prev => prev.filter(id => !succeeded.includes(id)))
@@ -118,10 +145,14 @@ export const UsersPage: React.FC = () => {
   }
 
   const kickSession = async (sessionID: number) => {
-    await api.del(`/online-users/${sessionID}`)
-    const res = await api.get<{ data: User[] }>(usersURL())
-    setUsers(res.data)
-    setSessionUser(prev => prev ? res.data.find(item => item.id === prev.id) || null : null)
+    try {
+      await api.del(`/online-users/${sessionID}`)
+      const res = await api.get<{ data: User[] }>(usersURL())
+      setUsers(res.data)
+      setSessionUser(prev => prev ? res.data.find(item => item.id === prev.id) || null : null)
+    } catch {
+      setLoadFailed(true)
+    }
   }
 
   const [ipWhitelistUser, setIPWhitelistUser] = useState<User | null>(null)
@@ -131,15 +162,19 @@ export const UsersPage: React.FC = () => {
   const [ipLoading, setIPLoading] = useState(false)
 
   const loadIPWhitelists = async (userID: number) => {
-    const res = await api.get<{ data: IPWhitelist[] }>(`/users/${userID}/ip-whitelists`)
-    setIPWhitelists(res.data)
+    try {
+      const res = await api.get<{ data: IPWhitelist[] }>(`/users/${userID}/ip-whitelists`)
+      setIPWhitelists(res.data)
+    } catch {
+      setIPError(t('users.failed'))
+    }
   }
 
   const openIPWhitelist = (user: User) => {
     setIPWhitelistUser(user)
     setIPForm({ ip: '', remark: '' })
     setIPError('')
-    loadIPWhitelists(user.id)
+    void loadIPWhitelists(user.id)
   }
 
   const saveIPWhitelist = async () => {
@@ -149,7 +184,7 @@ export const UsersPage: React.FC = () => {
       await api.post(`/users/${ipWhitelistUser!.id}/ip-whitelists`, ipForm)
       setIPForm({ ip: '', remark: '' })
       setIPError('')
-      loadIPWhitelists(ipWhitelistUser!.id)
+      await loadIPWhitelists(ipWhitelistUser!.id)
     } catch {
       setIPError(t('users.failed'))
     } finally {
@@ -158,28 +193,122 @@ export const UsersPage: React.FC = () => {
   }
 
   const toggleIPWhitelist = async (rule: IPWhitelist) => {
-    await api.put(`/users/${ipWhitelistUser!.id}/ip-whitelists/${rule.id}`, {
-      ip: rule.ip, remark: rule.remark, enabled: !rule.enabled,
-    })
-    loadIPWhitelists(ipWhitelistUser!.id)
+    try {
+      await api.put(`/users/${ipWhitelistUser!.id}/ip-whitelists/${rule.id}`, {
+        ip: rule.ip, remark: rule.remark, enabled: !rule.enabled,
+      })
+      await loadIPWhitelists(ipWhitelistUser!.id)
+    } catch {
+      setIPError(t('users.failed'))
+    }
   }
 
   const deleteIPWhitelist = async (ruleID: number) => {
-    await api.del(`/users/${ipWhitelistUser!.id}/ip-whitelists/${ruleID}`)
-    loadIPWhitelists(ipWhitelistUser!.id)
+    try {
+      await api.del(`/users/${ipWhitelistUser!.id}/ip-whitelists/${ruleID}`)
+      await loadIPWhitelists(ipWhitelistUser!.id)
+    } catch {
+      setIPError(t('users.failed'))
+    }
   }
 
   const [clearMfaUser, setClearMfaUser] = useState<User | null>(null)
   const clearMFA = async () => {
     if (!clearMfaUser) return
-    await api.del(`/users/${clearMfaUser.id}/mfa`)
-    setClearMfaUser(null)
-    fetchUsers()
+    try {
+      await api.del(`/users/${clearMfaUser.id}/mfa`)
+      setClearMfaUser(null)
+      void fetchUsers()
+    } catch {
+      setLoadFailed(true)
+    }
   }
+
+  if (!permsLoaded) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={t('users.title')} />
+        <Spinner label={t('common.loading')} />
+      </div>
+    )
+  }
+
+  if (!canList) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={t('users.title')} />
+        <Alert>{t('ui.no_permission')}</Alert>
+      </div>
+    )
+  }
+
+  const columns: DataTableColumn<User>[] = [
+    { key: 'id', title: 'ID', className: 'text-gray-500' },
+    { key: 'username', title: t('users.username'), label: t('users.username'), className: 'font-medium', render: u => <bdi dir="ltr">{u.username}</bdi> },
+    { key: 'role', title: t('users.role'), label: t('users.role'), render: u => (
+      <Badge variant="info">{u.role?.name || '-'}</Badge>
+    ) },
+    { key: 'status', title: t('users.account_status'), label: t('users.account_status'), render: u => (
+      <Badge variant={u.status === 1 ? 'success' : 'danger'}>
+        {u.status === 1 ? t('users.enabled') : t('users.disabled')}
+      </Badge>
+    ) },
+    { key: 'online', title: t('users.online_status'), label: t('users.online_status'), render: u => u.is_online ? (
+      <button type="button" onClick={() => setSessionUser(u)} className="rounded-full hover:opacity-80">
+        <Badge variant="success" shape="pill">
+          <Wifi className="w-3 h-3" />
+          {t('users.online_count').replace('{count}', String(u.online_session_count || u.online_sessions?.length || 1))}
+        </Badge>
+      </button>
+    ) : (
+      <Badge shape="pill"><WifiOff className="w-3 h-3" />{t('users.offline')}</Badge>
+    ) },
+    { key: 'ip', title: t('users.recent_ip'), label: t('users.recent_ip'), render: u => (
+      <div className="max-w-[220px]">
+        <bdi dir="ltr" className="block font-mono text-xs text-gray-700">{u.online_ip || '-'}</bdi>
+        {u.online_user_agent && <div dir="ltr" className="mt-0.5 truncate text-[11px] text-gray-400" title={u.online_user_agent}>{u.online_user_agent}</div>}
+      </div>
+    ) },
+    { key: 'created_at', title: t('users.created_at'), label: t('users.created_at'), className: 'text-gray-500 text-xs', render: u => <bdi dir="ltr">{formatTimestampDate(u.created_at, locale)}</bdi> },
+    ...(hasActions ? [{
+      key: 'actions',
+      title: t('common.actions'),
+      required: true,
+      align: 'right' as const,
+      render: (u: User) => (
+        <div className="flex items-center justify-end gap-1">
+          {canEdit && <IconButton tone="primary" label={t('users.edit')} onClick={() => openEdit(u)}><Pencil className="w-4 h-4" /></IconButton>}
+          {canWhitelist && <IconButton tone="primary" label={t('users.ip_whitelist')} onClick={() => openIPWhitelist(u)}><Shield className="w-4 h-4" /></IconButton>}
+          {canClearMfa && (
+            <IconButton
+              label={t(u.mfa_enabled ? 'users.clear_mfa' : 'users.mfa_disabled')}
+              disabled={!u.mfa_enabled}
+              onClick={() => u.mfa_enabled && setClearMfaUser(u)}
+            >
+              <ShieldOff className="w-4 h-4" />
+            </IconButton>
+          )}
+          {canDelete && (
+            <IconButton
+              tone="danger"
+              label={t(currentUserId === u.id ? 'users.cannot_delete_self' : 'users.delete')}
+              disabled={currentUserId === u.id}
+              onClick={() => currentUserId !== u.id && setDelId(u.id)}
+            >
+              <Trash2 className="w-4 h-4" />
+            </IconButton>
+          )}
+        </div>
+      ),
+    }] : []),
+  ]
 
   return (
     <div className="space-y-3">
-      <PageHeader title={t('users.title')} actions={<Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />{t('users.create')}</Button>} />
+      <PageHeader
+        title={t('users.title')}
+        actions={canCreate ? <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 me-1" />{t('users.create')}</Button> : undefined}
+      />
       {loadFailed && <Alert>{t('ui.request_failed')}</Alert>}
 
       <FilterBar
@@ -194,25 +323,28 @@ export const UsersPage: React.FC = () => {
             onChange={e => setFilters(f => ({ ...f, username: e.target.value }))}
           />
         </FilterField>
-        <FilterField>
-          <Select
-            aria-label={t('users.role')}
-            value={filters.role_id}
-            onValueChange={role_id => setFilters(f => ({ ...f, role_id }))}
-            options={[{ value: '', label: t('users.all_roles') }, ...roles.map(r => ({ value: String(r.id), label: r.name }))]}
-          />
-        </FilterField>
+        {canListRoles && (
+          <FilterField>
+            <Select
+              aria-label={t('users.role')}
+              value={filters.role_id}
+              onValueChange={role_id => setFilters(f => ({ ...f, role_id }))}
+              options={[{ value: '', label: t('users.all_roles') }, ...roles.map(r => ({ value: String(r.id), label: r.name }))]}
+            />
+          </FilterField>
+        )}
       </FilterBar>
 
       <BatchSummary text={batch.summary} />
       <DataTable<User>
         storageKey="users"
         stickyStart={2}
-        stickyEnd={1}
+        stickyEnd={hasActions ? 1 : 0}
         rows={users}
         rowKey={u => u.id}
+        loading={loading}
         minWidth={900}
-        selectable
+        selectable={canBatch}
         selectedKeys={selected}
         onSelectionChange={keys => setSelected(keys as number[])}
         isRowDisabled={u => u.id === currentUserId}
@@ -220,63 +352,14 @@ export const UsersPage: React.FC = () => {
           const ids = selectedKeys as number[]
           return (
             <>
-              <Button size="sm" variant="outline" onClick={() => batch.request({ labelKey: 'batch.enable', confirmKey: 'batch.confirm_enable', ...batchSetStatus('/users/status', 1) }, ids)}>{t('batch.enable')}</Button>
-              <Button size="sm" variant="outline" onClick={() => batch.request({ labelKey: 'batch.disable', confirmKey: 'batch.confirm_disable', destructive: true, ...batchSetStatus('/users/status', 0) }, ids)}>{t('batch.disable')}</Button>
-              <Button size="sm" variant="destructive" onClick={() => batch.request({ labelKey: 'batch.delete', confirmKey: 'batch.confirm_delete', destructive: true, ...batchDelete('/users') }, ids)}>{t('batch.delete')}</Button>
+              {canEdit && <Button size="sm" variant="outline" onClick={() => batch.request({ labelKey: 'batch.enable', confirmKey: 'batch.confirm_enable', ...batchSetStatus('/users/status', 1) }, ids)}>{t('batch.enable')}</Button>}
+              {canEdit && <Button size="sm" variant="outline" onClick={() => batch.request({ labelKey: 'batch.disable', confirmKey: 'batch.confirm_disable', destructive: true, ...batchSetStatus('/users/status', 0) }, ids)}>{t('batch.disable')}</Button>}
+              {canDelete && <Button size="sm" variant="destructive" onClick={() => batch.request({ labelKey: 'batch.delete', confirmKey: 'batch.confirm_delete', destructive: true, ...batchDelete('/users') }, ids)}>{t('batch.delete')}</Button>}
             </>
           )
         }}
         emptyText={t('common.no_data')}
-        columns={[
-          { key: 'id', title: 'ID', className: 'text-gray-500' },
-          { key: 'username', title: t('users.username'), label: t('users.username'), className: 'font-medium' },
-          { key: 'role', title: t('users.role'), label: t('users.role'), render: u => (
-            <Badge variant="info">{u.role?.name || '-'}</Badge>
-          ) },
-          { key: 'status', title: t('users.account_status'), label: t('users.account_status'), render: u => (
-            <Badge variant={u.status === 1 ? 'success' : 'danger'}>
-              {u.status === 1 ? t('users.enabled') : t('users.disabled')}
-            </Badge>
-          ) },
-          { key: 'online', title: t('users.online_status'), label: t('users.online_status'), render: u => u.is_online ? (
-            <button type="button" onClick={() => setSessionUser(u)} className="rounded-full hover:opacity-80">
-              <Badge variant="success" shape="pill">
-                <Wifi className="w-3 h-3" />
-                {t('users.online_count').replace('{count}', String(u.online_session_count || u.online_sessions?.length || 1))}
-              </Badge>
-            </button>
-          ) : (
-            <Badge shape="pill"><WifiOff className="w-3 h-3" />{t('users.offline')}</Badge>
-          ) },
-          { key: 'ip', title: t('users.recent_ip'), label: t('users.recent_ip'), render: u => (
-            <div className="max-w-[220px]">
-              <div className="font-mono text-xs text-gray-700">{u.online_ip || '-'}</div>
-              {u.online_user_agent && <div className="mt-0.5 truncate text-[11px] text-gray-400" title={u.online_user_agent}>{u.online_user_agent}</div>}
-            </div>
-          ) },
-          { key: 'created_at', title: t('users.created_at'), label: t('users.created_at'), className: 'text-gray-500 text-xs', render: u => formatTimestampDate(u.created_at, locale) },
-          { key: 'actions', title: t('common.actions'), required: true, align: 'right', render: u => (
-            <div className="flex items-center justify-end gap-1">
-              <IconButton tone="primary" label={t('users.edit')} onClick={() => openEdit(u)}><Pencil className="w-4 h-4" /></IconButton>
-              <IconButton tone="primary" label={t('users.ip_whitelist')} onClick={() => openIPWhitelist(u)}><Shield className="w-4 h-4" /></IconButton>
-              <IconButton
-                label={t(u.mfa_enabled ? 'users.clear_mfa' : 'users.mfa_disabled')}
-                disabled={!u.mfa_enabled}
-                onClick={() => u.mfa_enabled && setClearMfaUser(u)}
-              >
-                <ShieldOff className="w-4 h-4" />
-              </IconButton>
-              <IconButton
-                tone="danger"
-                label={t(currentUserId === u.id ? 'users.cannot_delete_self' : 'users.delete')}
-                disabled={currentUserId === u.id}
-                onClick={() => currentUserId !== u.id && setDelId(u.id)}
-              >
-                <Trash2 className="w-4 h-4" />
-              </IconButton>
-            </div>
-          ) },
-        ]}
+        columns={columns}
       />
       {batch.dialog}
 
@@ -351,26 +434,29 @@ export const UsersPage: React.FC = () => {
                   <SimpleTableHeadCell>IP</SimpleTableHeadCell>
                   <SimpleTableHeadCell>User-Agent</SimpleTableHeadCell>
                   <SimpleTableHeadCell>{t('users.login_at')}</SimpleTableHeadCell>
-                  <SimpleTableHeadCell className="text-right">{t('common.actions')}</SimpleTableHeadCell>
+                  <SimpleTableHeadCell className="text-end">{t('common.actions')}</SimpleTableHeadCell>
                 </SimpleTableRow>
               </SimpleTableHead>
               <tbody>
                 {sessionUser?.online_sessions?.map(session => (
                   <SimpleTableRow key={session.id}>
-                    <SimpleTableCell className="font-mono text-xs text-gray-700">{session.ip || '-'}</SimpleTableCell>
-                    <SimpleTableCell className="max-w-[300px] truncate text-xs text-gray-500" title={session.user_agent}>{session.user_agent || '-'}</SimpleTableCell>
-                    <SimpleTableCell className="text-xs text-gray-500">{formatTimestamp(session.login_at, locale)}</SimpleTableCell>
-                    <SimpleTableCell className="text-right">
+                    <SimpleTableCell className="font-mono text-xs text-gray-700"><bdi dir="ltr">{session.ip || '-'}</bdi></SimpleTableCell>
+                    <SimpleTableCell className="max-w-[300px] truncate text-xs text-gray-500" title={session.user_agent}><bdi dir="ltr">{session.user_agent || '-'}</bdi></SimpleTableCell>
+                    <SimpleTableCell className="text-xs text-gray-500"><bdi dir="ltr">{formatTimestamp(session.login_at, locale)}</bdi></SimpleTableCell>
+                    <SimpleTableCell className="text-end">
                       {session.is_current ? (
                         <Badge variant="info">{t('users.current_session')}</Badge>
-                      ) : (
+                      ) : canKick ? (
                         <button
+                          type="button"
                           onClick={() => kickSession(session.id)}
                           disabled={!session.can_kick}
                           className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <Ban className="w-3 h-3" />{t('users.kick')}
                         </button>
+                      ) : (
+                        <span className="text-xs text-gray-400">—</span>
                       )}
                     </SimpleTableCell>
                   </SimpleTableRow>
@@ -391,9 +477,9 @@ export const UsersPage: React.FC = () => {
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2 items-center">
                 <div className="relative min-w-[180px] flex-1">
-                  <Input placeholder={t('users.ip_hint')} aria-label={t('users.ip_hint')} value={ipForm.ip} onChange={e => setIPForm(f => ({ ...f, ip: e.target.value }))} className="pr-9" />
+                  <Input dir="ltr" placeholder={t('users.ip_hint')} aria-label={t('users.ip_hint')} value={ipForm.ip} onChange={e => setIPForm(f => ({ ...f, ip: e.target.value }))} className="pe-9" />
                   <Tooltip content={t('users.use_current_ip')}>
-                    <button type="button" onClick={async () => { const r = await api.get<{ip:string}>('/auth/my-ip'); setIPForm(f => ({ ...f, ip: r.ip })) }} className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-blue-600" aria-label={t('users.use_current_ip')}>
+                    <button type="button" onClick={async () => { const r = await api.get<{ip:string}>('/auth/my-ip'); setIPForm(f => ({ ...f, ip: r.ip })) }} className="absolute end-2 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-blue-600" aria-label={t('users.use_current_ip')}>
                       <Monitor className="w-4 h-4" />
                     </button>
                   </Tooltip>
@@ -409,13 +495,13 @@ export const UsersPage: React.FC = () => {
                   <SimpleTableHeadCell>IP</SimpleTableHeadCell>
                   <SimpleTableHeadCell>{t('users.remark')}</SimpleTableHeadCell>
                   <SimpleTableHeadCell>{t('users.status')}</SimpleTableHeadCell>
-                  <SimpleTableHeadCell className="text-right">{t('common.actions')}</SimpleTableHeadCell>
+                  <SimpleTableHeadCell className="text-end">{t('common.actions')}</SimpleTableHeadCell>
                 </SimpleTableRow>
               </SimpleTableHead>
               <tbody>
                 {ipWhitelists.map(rule => (
                   <SimpleTableRow key={rule.id}>
-                    <SimpleTableCell><code className="text-xs">{rule.ip}</code></SimpleTableCell>
+                    <SimpleTableCell><code dir="ltr" className="text-xs">{rule.ip}</code></SimpleTableCell>
                     <SimpleTableCell className="text-xs text-gray-500">{rule.remark || '-'}</SimpleTableCell>
                     <SimpleTableCell>
                       <Switch
@@ -424,8 +510,8 @@ export const UsersPage: React.FC = () => {
                         aria-label={`${rule.ip} ${rule.enabled ? t('users.enabled') : t('users.disabled')}`}
                       />
                     </SimpleTableCell>
-                    <SimpleTableCell className="text-right">
-                      <button aria-label={t('common.delete')} onClick={() => deleteIPWhitelist(rule.id)} className="text-red-500 hover:text-red-700">
+                    <SimpleTableCell className="text-end">
+                      <button type="button" aria-label={t('common.delete')} onClick={() => deleteIPWhitelist(rule.id)} className="text-red-500 hover:text-red-700">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </SimpleTableCell>

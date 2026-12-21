@@ -27,6 +27,17 @@ export { TabbedPage, type TabbedPageItem, type TabbedPageProps } from './compone
 export { RowActions, type RowActionItem, type RowActionsProps } from './components/ui/row-actions'
 export { DescriptionList, DescriptionItem, type DescriptionListProps, type DescriptionItemProps } from './components/ui/description-list'
 export { formatDateTime, formatDate, type DateFormatOptions } from './lib/date-time'
+export { resolveLocaleDir, type TextDirection, type Language, type I18nOptions } from './contexts/i18n-context'
+export {
+  useMyPermissions,
+  useMyPermissionsState,
+  usePermission,
+  hasPermission,
+  hasAnyPermission,
+  resetPermissions,
+  type Granted,
+  type PermissionsState,
+} from './dashboard/permissions'
 import { LoginPage } from './pages/login'
 import { MFAVerifyPage } from './pages/mfa-verify'
 import { DashboardPage } from './dashboard/page'

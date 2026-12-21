@@ -9,9 +9,18 @@ export interface PermissionsState {
   loaded: boolean
 }
 
+export function hasPermission(granted: Granted, key: string): boolean {
+  return granted === 'all' || granted.has(key)
+}
+
+export function hasAnyPermission(granted: Granted, keys: readonly string[]): boolean {
+  return granted === 'all' || keys.some(key => granted.has(key))
+}
+
 let cached: Promise<Granted> | null = null
 let resolved: Granted | null = null
 let generation = 0
+const listeners = new Set<() => void>()
 
 const load = (): Promise<Granted> => {
   if (cached) return cached
@@ -38,19 +47,33 @@ export const resetPermissions = () => {
   generation += 1
   cached = null
   resolved = null
+  listeners.forEach(listener => listener())
 }
 
 /**
  * Returns both the granted permissions and whether `/auth/permissions` has settled.
  * Once resolved, subsequent mounts read the cached snapshot synchronously so
- * permission-gated pages never flash a false "forbidden" state.
+ * permission-gated pages never flash a false "forbidden" state. Calling
+ * `resetPermissions()` notifies mounted consumers so KeepAlive panes never retain
+ * a previous principal's grants.
  */
 export function useMyPermissionsState(): PermissionsState {
+  const [epoch, setEpoch] = useState(generation)
   const [state, setState] = useState<PermissionsState>(() =>
     resolved !== null
       ? { granted: resolved, loaded: true }
       : { granted: new Set(), loaded: false },
   )
+
+  useEffect(() => {
+    const onReset = () => {
+      setState({ granted: new Set(), loaded: false })
+      setEpoch(generation)
+    }
+    listeners.add(onReset)
+    return () => { listeners.delete(onReset) }
+  }, [])
+
   useEffect(() => {
     if (resolved !== null) {
       const current = resolved
@@ -65,10 +88,15 @@ export function useMyPermissionsState(): PermissionsState {
       }
     })
     return () => { active = false }
-  }, [])
+  }, [epoch])
   return state
 }
 
 export function useMyPermissions(): Granted {
   return useMyPermissionsState().granted
+}
+
+export function usePermission(key: string): boolean {
+  const { granted, loaded } = useMyPermissionsState()
+  return loaded && hasPermission(granted, key)
 }

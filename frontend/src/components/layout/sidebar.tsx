@@ -88,14 +88,6 @@ const IconComponent = ({ name, className }: { name: string; className?: string }
   return Icon ? <Icon className={className || 'w-4 h-4'} /> : null
 }
 
-const fallbackMenuItems: MenuItem[] = [
-  { key: '/dashboard', label: '仪表盘', icon: 'LayoutDashboard' },
-  { key: '/users', label: '用户管理', icon: 'Users' },
-  { key: '/roles', label: '角色管理', icon: 'Shield' },
-  { key: '/menus', label: '菜单管理', icon: 'Menu' },
-  { key: '/audit-logs', label: '操作日志', icon: 'FileText' },
-]
-
 function menuToItems(menus: Menu[]): MenuItem[] {
   return menus.map(menu => ({
     key: menu.path || `menu-${menu.id}`,
@@ -147,7 +139,7 @@ export const Sidebar: React.FC<{ collapsed: boolean }> = ({ collapsed }) => {
     let active = true
     api.get<{ data: Menu[] }>('/auth/menus')
       .then(res => { if (active) setMenuItems(menuToItems(res.data)) })
-      .catch(() => { if (active) setMenuItems(fallbackMenuItems) })
+      .catch(() => { if (active) setMenuItems([]) })
     return () => { active = false }
   }, [])
 
@@ -207,12 +199,12 @@ export const Sidebar: React.FC<{ collapsed: boolean }> = ({ collapsed }) => {
               ? 'bg-blue-600 text-white'
               : 'text-slate-300 hover:bg-slate-800 hover:text-white'
           }`}
-          style={!collapsed ? { paddingLeft: 12 + depth * 16 } : undefined}
+          style={!collapsed ? { paddingInlineStart: 12 + depth * 16 } : undefined}
         >
           <IconComponent name={item.icon} className="w-4 h-4 shrink-0" />
-          {!collapsed && <span className="truncate flex-1 text-left">{routeLabel(item.key, item.label)}</span>}
+          {!collapsed && <span className="truncate flex-1 text-start">{routeLabel(item.key, item.label)}</span>}
           {!collapsed && hasChildren && (
-            isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />
+            isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
           )}
         </button>
         {!collapsed && hasChildren && isOpen && (

@@ -12,9 +12,10 @@ import { Spinner } from '../../components/ui/spinner'
 import { IconButton } from '../../components/ui/icon-button'
 import { FormField } from '../../components/ui/form-field'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog'
-import { DataTable } from '../../components/ui/data-table'
+import { DataTable, type DataTableColumn } from '../../components/ui/data-table'
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { useI18n } from '../../contexts/i18n-context'
+import { hasPermission, useMyPermissionsState } from '../../dashboard/permissions'
 
 interface FlatMenu {
   id: number
@@ -48,6 +49,12 @@ function visibleMenus(flat: FlatMenu[], collapsed: Set<number>) {
 
 export const MenusPage: React.FC = () => {
   const { t, routeLabel } = useI18n()
+  const { granted, loaded: permsLoaded } = useMyPermissionsState()
+  const canList = permsLoaded && hasPermission(granted, 'menus:list')
+  const canCreate = permsLoaded && hasPermission(granted, 'menus:create')
+  const canEdit = permsLoaded && hasPermission(granted, 'menus:edit')
+  const canDelete = permsLoaded && hasPermission(granted, 'menus:delete')
+  const hasActions = canCreate || canEdit || canDelete
   const [menus, setMenus] = useState<Menu[]>([])
   const [flat, setFlat] = useState<FlatMenu[]>([])
   const [loading, setLoading] = useState(true)
@@ -60,6 +67,7 @@ export const MenusPage: React.FC = () => {
   const [error, setError] = useState('')
 
   const fetchMenus = useCallback(async () => {
+    setLoadFailed(false)
     try {
       const res = await api.get<{ data: Menu[] }>('/menus')
       setMenus(res.data)
@@ -71,7 +79,14 @@ export const MenusPage: React.FC = () => {
     }
   }, [])
 
-  useEffect(() => { fetchMenus() }, [fetchMenus])
+  useEffect(() => {
+    if (!canList) {
+      setMenus([])
+      setFlat([])
+      return
+    }
+    void fetchMenus()
+  }, [canList, fetchMenus])
 
   const toggleCollapse = (id: number) => {
     setCollapsed(prev => {
@@ -138,51 +153,80 @@ export const MenusPage: React.FC = () => {
   ]
   const visibleFlat = visibleMenus(flat, collapsed)
 
+  if (!permsLoaded) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={t('menus.title')} />
+        <Spinner label={t('common.loading')} />
+      </div>
+    )
+  }
+
+  if (!canList) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={t('menus.title')} />
+        <Alert>{t('ui.no_permission')}</Alert>
+      </div>
+    )
+  }
+
   if (loading) return <Spinner label={t('common.loading')} />
+
+  const columns: DataTableColumn<Menu & { depth: number }>[] = [
+    { key: 'name', title: t('menus.name'), label: t('menus.name'), className: 'font-medium', render: m => {
+      const hasChildren = m.children && m.children.length > 0
+      const isCollapsed = collapsed.has(m.id)
+      return (
+        <span className="flex items-center" style={{ paddingInlineStart: m.depth * 24 }}>
+          {hasChildren ? (
+            <button type="button" onClick={() => toggleCollapse(m.id)} className="me-1 p-0.5 rounded hover:bg-gray-200" aria-label={t(isCollapsed ? 'menus.expand' : 'menus.collapse')} title={t(isCollapsed ? 'menus.expand' : 'menus.collapse')}>
+              {isCollapsed ? <ChevronRight aria-hidden="true" className="w-3.5 h-3.5 rtl:rotate-180" /> : <ChevronDown aria-hidden="true" className="w-3.5 h-3.5" />}
+            </button>
+          ) : (
+            <span className="w-5" />
+          )}
+          {routeLabel(m.path, m.name)}
+        </span>
+      )
+    } },
+    { key: 'path', title: t('menus.path'), label: t('menus.path'), className: 'text-gray-500 text-xs', render: m => <bdi dir="ltr">{m.path || '-'}</bdi> },
+    { key: 'permission', title: t('menus.permission'), label: t('menus.permission'), render: m => <Badge className="font-mono"><bdi dir="ltr">{m.permission || '-'}</bdi></Badge> },
+    { key: 'icon', title: t('menus.icon'), label: t('menus.icon'), className: 'text-gray-500 text-xs', render: m => <bdi dir="ltr">{m.icon || '-'}</bdi> },
+    { key: 'sort', title: t('menus.sort'), label: t('menus.sort'), className: 'text-gray-500' },
+    ...(hasActions ? [{
+      key: 'actions',
+      title: t('common.actions'),
+      required: true,
+      align: 'right' as const,
+      render: (m: Menu & { depth: number }) => (
+        <div className="flex items-center justify-end gap-1">
+          {canCreate && !m.parent_id && (
+            <IconButton tone="success" label={t('menus.add_child')} onClick={() => openCreate(m.id)}><Plus aria-hidden="true" className="w-4 h-4" /></IconButton>
+          )}
+          {canEdit && <IconButton tone="primary" label={t('common.edit')} onClick={() => openEdit(m)}><Pencil aria-hidden="true" className="w-4 h-4" /></IconButton>}
+          {canDelete && <IconButton tone="danger" label={t('common.delete')} onClick={() => setDelId(m.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></IconButton>}
+        </div>
+      ),
+    }] : []),
+  ]
 
   return (
     <div className="space-y-3">
-      <PageHeader title={t('menus.title')} actions={<Button size="sm" onClick={() => openCreate()}><Plus aria-hidden="true" className="w-4 h-4 mr-1" />{t('menus.create')}</Button>} />
+      <PageHeader
+        title={t('menus.title')}
+        actions={canCreate ? <Button size="sm" onClick={() => openCreate()}><Plus aria-hidden="true" className="w-4 h-4 me-1" />{t('menus.create')}</Button> : undefined}
+      />
       {loadFailed && <Alert>{t('ui.request_failed')}</Alert>}
 
       <DataTable<Menu & { depth: number }>
         storageKey="menus"
-        stickyEnd={1}
+        stickyEnd={hasActions ? 1 : 0}
         rows={visibleFlat}
         rowKey={m => m.id}
         minWidth={720}
         emptyText={t('common.no_data')}
-        columns={[
-          { key: 'name', title: t('menus.name'), label: t('menus.name'), className: 'font-medium', render: m => {
-            const hasChildren = m.children && m.children.length > 0
-            const isCollapsed = collapsed.has(m.id)
-            return (
-              <span className="flex items-center" style={{ paddingLeft: m.depth * 24 }}>
-                {hasChildren ? (
-                  <button onClick={() => toggleCollapse(m.id)} className="mr-1 p-0.5 rounded hover:bg-gray-200" aria-label={t(isCollapsed ? 'menus.expand' : 'menus.collapse')} title={t(isCollapsed ? 'menus.expand' : 'menus.collapse')}>
-                    {isCollapsed ? <ChevronRight aria-hidden="true" className="w-3.5 h-3.5" /> : <ChevronDown aria-hidden="true" className="w-3.5 h-3.5" />}
-                  </button>
-                ) : (
-                  <span className="w-5" />
-                )}
-                {routeLabel(m.path, m.name)}
-              </span>
-            )
-          } },
-          { key: 'path', title: t('menus.path'), label: t('menus.path'), className: 'text-gray-500 text-xs', render: m => m.path || '-' },
-          { key: 'permission', title: t('menus.permission'), label: t('menus.permission'), render: m => <Badge className="font-mono">{m.permission || '-'}</Badge> },
-          { key: 'icon', title: t('menus.icon'), label: t('menus.icon'), className: 'text-gray-500 text-xs', render: m => m.icon || '-' },
-          { key: 'sort', title: t('menus.sort'), label: t('menus.sort'), className: 'text-gray-500' },
-          { key: 'actions', title: t('common.actions'), required: true, align: 'right', render: m => (
-            <div className="flex items-center justify-end gap-1">
-              {!m.parent_id && (
-                <IconButton tone="success" label={t('menus.add_child')} onClick={() => openCreate(m.id)}><Plus aria-hidden="true" className="w-4 h-4" /></IconButton>
-              )}
-              <IconButton tone="primary" label={t('common.edit')} onClick={() => openEdit(m)}><Pencil aria-hidden="true" className="w-4 h-4" /></IconButton>
-              <IconButton tone="danger" label={t('common.delete')} onClick={() => setDelId(m.id)}><Trash2 aria-hidden="true" className="w-4 h-4" /></IconButton>
-            </div>
-          ) },
-        ]}
+        columns={columns}
       />
 
       <Dialog open={dialog.open} onOpenChange={v => !v && setDialog(p => ({ ...p, open: false }))}>

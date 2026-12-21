@@ -6,18 +6,29 @@ import { Menu, Role } from '../../types'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
-import { DataTable } from '../../components/ui/data-table'
+import { DataTable, type DataTableColumn } from '../../components/ui/data-table'
 import { Badge } from '../../components/ui/badge'
 import { PageHeader } from '../../components/ui/page-header'
 import { Alert } from '../../components/ui/alert'
+import { Spinner } from '../../components/ui/spinner'
 import { Checkbox } from '../../components/ui/checkbox'
 import { FormField } from '../../components/ui/form-field'
 import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { IconButton } from '../../components/ui/icon-button'
 import { useBatch, BatchSummary, batchDelete } from '../../hooks/use-batch'
+import { hasPermission, useMyPermissionsState } from '../../dashboard/permissions'
 
 export const RolesPage: React.FC = () => {
   const { t, routeLabel } = useI18n()
+  const { granted, loaded: permsLoaded } = useMyPermissionsState()
+  const canList = permsLoaded && hasPermission(granted, 'roles:list')
+  const canCreate = permsLoaded && hasPermission(granted, 'roles:create')
+  const canEdit = permsLoaded && hasPermission(granted, 'roles:edit')
+  const canDelete = permsLoaded && hasPermission(granted, 'roles:delete')
+  const canMenus = permsLoaded && hasPermission(granted, 'roles:menus')
+  const canListMenus = permsLoaded && hasPermission(granted, 'menus:list')
+  const canPermissions = permsLoaded && hasPermission(granted, 'roles:permissions')
+  const hasActions = canMenus || canPermissions || canEdit || canDelete
   const translated = (key: string, fallback: string) => {
     const value = t(key)
     return value === key ? fallback : value
@@ -33,8 +44,10 @@ export const RolesPage: React.FC = () => {
   const [error, setError] = useState('')
   const [menus, setMenus] = useState<Menu[]>([])
   const [menuDialogRole, setMenuDialogRole] = useState<Role | null>(null)
+  const [menuDialogError, setMenuDialogError] = useState('')
   const [checkedMenus, setCheckedMenus] = useState<Set<number>>(new Set())
   const [policyDialogRole, setPolicyDialogRole] = useState<Role | null>(null)
+  const [policyDialogError, setPolicyDialogError] = useState('')
   const [policyPermissionDefs, setPolicyPermissionDefs] = useState<Array<{key:string;name:string;group:string}>>([])
   const [checkedPerms, setCheckedPerms] = useState<Set<string>>(new Set())
   const [rolePerms, setRolePerms] = useState<Set<string>>(new Set())
@@ -42,6 +55,7 @@ export const RolesPage: React.FC = () => {
   const [selected, setSelected] = useState<number[]>([])
 
   const fetchRoles = useCallback(async () => {
+    setLoadFailed(false)
     try {
       const res = await api.get<{ data: Role[] }>('/roles')
       setRoles(res.data)
@@ -52,18 +66,24 @@ export const RolesPage: React.FC = () => {
     }
   }, [])
 
-  useEffect(() => { fetchRoles() }, [fetchRoles])
+  useEffect(() => {
+    if (!canList) {
+      setRoles([])
+      setSelected([])
+      return
+    }
+    void fetchRoles()
+  }, [canList, fetchRoles])
 
   const batch = useBatch(succeeded => {
     setSelected(prev => prev.filter(id => !succeeded.includes(id)))
-    fetchRoles()
+    void fetchRoles()
   })
 
   const fetchMenus = useCallback(async () => {
-    try { const res = await api.get<{ data: Menu[] }>('/menus'); setMenus(res.data) } catch { setLoadFailed(true) }
+    const res = await api.get<{ data: Menu[] }>('/menus')
+    setMenus(res.data)
   }, [])
-
-  useEffect(() => { fetchMenus() }, [fetchMenus])
 
   const openCreate = () => {
     setForm({ name: '', slug: '' })
@@ -117,24 +137,42 @@ export const RolesPage: React.FC = () => {
   }
 
   const openMenuDialog = async (role: Role) => {
-    const res = await api.get<{ data: number[] }>(`/roles/${role.id}/menus`)
-    setCheckedMenus(new Set(res.data))
+    setMenuDialogError('')
     setMenuDialogRole(role)
+    try {
+      if (canListMenus && menus.length === 0) {
+        await fetchMenus()
+      }
+      const res = await api.get<{ data: number[] }>(`/roles/${role.id}/menus`)
+      setCheckedMenus(new Set(res.data))
+    } catch {
+      setMenuDialogError(t('ui.request_failed'))
+    }
   }
 
   const saveRoleMenus = async () => {
     if (!menuDialogRole) return
-    await api.put(`/roles/${menuDialogRole.id}/menus`, { menu_ids: Array.from(checkedMenus) })
-    setMenuDialogRole(null)
+    setMenuDialogError('')
+    try {
+      await api.put(`/roles/${menuDialogRole.id}/menus`, { menu_ids: Array.from(checkedMenus) })
+      setMenuDialogRole(null)
+    } catch {
+      setMenuDialogError(t('roles.failed'))
+    }
   }
 
   const openPolicyDialog = async (role: Role) => {
-    const res = await api.get<{ permissions: Array<{key:string;name:string;group:string}>; granted: string[] }>(`/roles/${role.slug}/permissions`)
-    setPolicyPermissionDefs(res.permissions || [])
-    setCheckedPerms(new Set(res.granted || []))
-    setRolePerms(new Set(res.granted || []))
-    setCollapsedGroups(new Set((res.permissions || []).map(p => p.group || '其他')))
-    setPolicyDialogRole(role)
+    setPolicyDialogError('')
+    try {
+      const res = await api.get<{ permissions: Array<{key:string;name:string;group:string}>; granted: string[] }>(`/roles/${role.slug}/permissions`)
+      setPolicyPermissionDefs(res.permissions || [])
+      setCheckedPerms(new Set(res.granted || []))
+      setRolePerms(new Set(res.granted || []))
+      setCollapsedGroups(new Set((res.permissions || []).map(p => p.group || '其他')))
+      setPolicyDialogRole(role)
+    } catch {
+      setLoadFailed(true)
+    }
   }
 
   const togglePerm = (key: string) => {
@@ -177,8 +215,13 @@ export const RolesPage: React.FC = () => {
 
   const savePolicies = async () => {
     if (!policyDialogRole) return
-    await api.put(`/roles/${policyDialogRole.slug}/permissions`, { keys: Array.from(checkedPerms) })
-    setPolicyDialogRole(null)
+    setPolicyDialogError('')
+    try {
+      await api.put(`/roles/${policyDialogRole.slug}/permissions`, { keys: Array.from(checkedPerms) })
+      setPolicyDialogRole(null)
+    } catch {
+      setPolicyDialogError(t('roles.failed'))
+    }
   }
 
   const groupedPerms = policyPermissionDefs.reduce<Record<string, typeof policyPermissionDefs>>((acc, p) => {
@@ -188,41 +231,71 @@ export const RolesPage: React.FC = () => {
     return acc
   }, {})
 
+  if (!permsLoaded) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={t('roles.title')} />
+        <Spinner label={t('common.loading')} />
+      </div>
+    )
+  }
+
+  if (!canList) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={t('roles.title')} />
+        <Alert>{t('ui.no_permission')}</Alert>
+      </div>
+    )
+  }
+
+  const columns: DataTableColumn<Role>[] = [
+    { key: 'id', title: 'ID', className: 'text-gray-500' },
+    { key: 'name', title: t('roles.name'), label: t('roles.name'), className: 'font-medium' },
+    { key: 'slug', title: t('roles.slug'), label: t('roles.slug'), render: r => <Badge className="font-mono"><bdi dir="ltr">{r.slug}</bdi></Badge> },
+    { key: 'type', title: t('roles.type'), label: t('roles.type'), render: r => r.is_system ? (
+      <Badge variant="warning"><Shield className="w-3 h-3" />{t('roles.system')}</Badge>
+    ) : <span className="text-xs text-gray-400">{t('roles.custom')}</span> },
+    ...(hasActions ? [{
+      key: 'actions',
+      title: t('common.actions'),
+      required: true,
+      align: 'right' as const,
+      render: (r: Role) => (
+        <div className="flex items-center justify-end gap-1">
+          {canMenus && <IconButton tone="success" label={t(r.is_system ? 'roles.system_menus' : 'roles.menu_grants')} disabled={r.is_system} onClick={() => void openMenuDialog(r)}><MenuIcon className="w-4 h-4" /></IconButton>}
+          {canPermissions && <IconButton tone="primary" label={t(r.is_system ? 'roles.system_permissions' : 'roles.permissions')} disabled={r.is_system} onClick={() => void openPolicyDialog(r)}><Route className="w-4 h-4" /></IconButton>}
+          {canEdit && <IconButton tone="primary" label={t('roles.edit')} onClick={() => openEdit(r)}><Pencil className="w-4 h-4" /></IconButton>}
+          {canDelete && <IconButton tone="danger" label={t('common.delete')} disabled={r.is_system} onClick={() => { setDelId(r.id); setDelErr('') }}><Trash2 className="w-4 h-4" /></IconButton>}
+        </div>
+      ),
+    }] : []),
+  ]
+
   return (
     <div className="space-y-3">
-      <PageHeader title={t('roles.title')} actions={<Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 mr-1" />{t('roles.create')}</Button>} />
+      <PageHeader
+        title={t('roles.title')}
+        actions={canCreate ? <Button size="sm" onClick={openCreate}><Plus className="w-4 h-4 me-1" />{t('roles.create')}</Button> : undefined}
+      />
       {loadFailed && <Alert>{t('ui.request_failed')}</Alert>}
 
       <BatchSummary text={batch.summary} />
       <DataTable<Role>
         storageKey="roles"
-        stickyEnd={1}
+        stickyEnd={hasActions ? 1 : 0}
         rows={roles}
         rowKey={r => r.id}
-        selectable
+        loading={loading}
+        selectable={canDelete}
         selectedKeys={selected}
         onSelectionChange={keys => setSelected(keys as number[])}
         isRowDisabled={r => r.is_system}
         batchActions={({ selectedKeys }) => (
-          <Button size="sm" variant="destructive" onClick={() => batch.request({ labelKey: 'batch.delete', confirmKey: 'batch.confirm_delete', destructive: true, ...batchDelete('/roles') }, selectedKeys as number[])}>{t('batch.delete')}</Button>
+          canDelete ? <Button size="sm" variant="destructive" onClick={() => batch.request({ labelKey: 'batch.delete', confirmKey: 'batch.confirm_delete', destructive: true, ...batchDelete('/roles') }, selectedKeys as number[])}>{t('batch.delete')}</Button> : null
         )}
         emptyText={t('common.no_data')}
-        columns={[
-          { key: 'id', title: 'ID', className: 'text-gray-500' },
-          { key: 'name', title: t('roles.name'), label: t('roles.name'), className: 'font-medium' },
-          { key: 'slug', title: t('roles.slug'), label: t('roles.slug'), render: r => <Badge className="font-mono">{r.slug}</Badge> },
-          { key: 'type', title: t('roles.type'), label: t('roles.type'), render: r => r.is_system ? (
-            <Badge variant="warning"><Shield className="w-3 h-3" />{t('roles.system')}</Badge>
-          ) : <span className="text-xs text-gray-400">{t('roles.custom')}</span> },
-          { key: 'actions', title: t('common.actions'), required: true, align: 'right', render: r => (
-            <div className="flex items-center justify-end gap-1">
-              <IconButton tone="success" label={t(r.is_system ? 'roles.system_menus' : 'roles.menu_grants')} disabled={r.is_system} onClick={() => openMenuDialog(r)}><MenuIcon className="w-4 h-4" /></IconButton>
-              <IconButton tone="primary" label={t(r.is_system ? 'roles.system_permissions' : 'roles.permissions')} disabled={r.is_system} onClick={() => openPolicyDialog(r)}><Route className="w-4 h-4" /></IconButton>
-              <IconButton tone="primary" label={t('roles.edit')} onClick={() => openEdit(r)}><Pencil className="w-4 h-4" /></IconButton>
-              <IconButton tone="danger" label={t('common.delete')} disabled={r.is_system} onClick={() => { setDelId(r.id); setDelErr('') }}><Trash2 className="w-4 h-4" /></IconButton>
-            </div>
-          ) },
-        ]}
+        columns={columns}
       />
       {batch.dialog}
 
@@ -259,10 +332,11 @@ export const RolesPage: React.FC = () => {
       <Dialog open={!!menuDialogRole} onOpenChange={v => !v && setMenuDialogRole(null)}>
         <DialogContent size="md">
           <DialogHeader><DialogTitle>{t('roles.menu_grants_title').replace('{name}', menuDialogRole?.name || '')}</DialogTitle></DialogHeader>
-          <DialogBody>
+          <DialogBody className="space-y-3">
+            {menuDialogError && <Alert>{menuDialogError}</Alert>}
             <div className="border rounded-md p-2 space-y-1">
               {flattenMenus(menus).map(menu => (
-                <label key={menu.id} className="flex flex-wrap items-center gap-2 text-sm rounded px-2 py-1.5 hover:bg-gray-50" style={{ paddingLeft: 8 + menu.depth * 20 }}>
+                <label key={menu.id} className="flex flex-wrap items-center gap-2 text-sm rounded px-2 py-1.5 hover:bg-gray-50" style={{ paddingInlineStart: 8 + menu.depth * 20 }}>
                   <Checkbox
                     aria-label={routeLabel(menu.path, menu.name)}
                     checked={checkedMenus.has(menu.id)}
@@ -273,7 +347,7 @@ export const RolesPage: React.FC = () => {
                     })}
                   />
                   <span className="min-w-0 break-words">{routeLabel(menu.path, menu.name)}</span>
-                  {menu.path && <code className="text-xs text-gray-400 break-all">{menu.path}</code>}
+                  {menu.path && <code dir="ltr" className="text-xs text-gray-400 break-all">{menu.path}</code>}
                 </label>
               ))}
             </div>
@@ -288,7 +362,8 @@ export const RolesPage: React.FC = () => {
       <Dialog open={!!policyDialogRole} onOpenChange={v => !v && setPolicyDialogRole(null)}>
         <DialogContent size="md">
           <DialogHeader><DialogTitle>{t('roles.permissions_title').replace('{name}', policyDialogRole?.name || '')}</DialogTitle></DialogHeader>
-          <DialogBody>
+          <DialogBody className="space-y-3">
+            {policyDialogError && <Alert>{policyDialogError}</Alert>}
             <div className="border rounded-md">
               {Object.entries(groupedPerms).map(([group, items]) => {
                 const gs = groupCheckState(group)
@@ -298,14 +373,14 @@ export const RolesPage: React.FC = () => {
                     <label className="flex flex-wrap items-center gap-2 px-3 py-2 bg-gray-50 border-b border-gray-100 text-xs font-medium text-gray-500 hover:bg-gray-100 cursor-pointer">
                       <button type="button" aria-label={t(collapsed ? 'roles.expand_group' : 'roles.collapse_group')} onClick={() => toggleGroupExpand(group)}
                         className="p-0.5 rounded hover:bg-gray-200">
-                        <ChevronRight className={`w-3.5 h-3.5 transition-transform ${collapsed ? '' : 'rotate-90'}`} />
+                        <ChevronRight className={`w-3.5 h-3.5 transition-transform ${collapsed ? 'rtl:rotate-180' : 'rotate-90'}`} />
                       </button>
                       <Checkbox
                         aria-label={items.every(item => !item.group) ? t('roles.other_group') : translated(`permission_groups.${group}`, group)}
                         checked={gs === 'some' ? 'indeterminate' : gs === 'all'}
                         onCheckedChange={() => toggleGroup(group)} />
                       <span className="min-w-0 break-words">{items.every(item => !item.group) ? t('roles.other_group') : translated(`permission_groups.${group}`, group)}</span>
-                      <code className="text-xs text-gray-400 ml-auto break-all">{t('roles.item_count').replace('{count}', String(items.length))}</code>
+                      <code className="text-xs text-gray-400 ms-auto break-all">{t('roles.item_count').replace('{count}', String(items.length))}</code>
                     </label>
                     {!collapsed && items.map(perm => (
                       <label key={perm.key} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 border-b border-gray-100 last:border-0 cursor-pointer">
@@ -313,9 +388,9 @@ export const RolesPage: React.FC = () => {
                           aria-label={translated(`permissions.${perm.key}`, perm.name)}
                           checked={checkedPerms.has(perm.key)}
                           onCheckedChange={() => togglePerm(perm.key)}
-                          className="ml-11" />
+                          className="ms-11" />
                         <span className="min-w-0 break-words">{translated(`permissions.${perm.key}`, perm.name)}</span>
-                        <code className="text-xs text-gray-400 ml-auto break-all">{perm.key}</code>
+                        <code dir="ltr" className="text-xs text-gray-400 ms-auto break-all">{perm.key}</code>
                       </label>
                     ))}
                   </div>

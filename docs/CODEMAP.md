@@ -67,7 +67,7 @@ go-nx-admin 代码地图。改代码前先读这里,再打开具体文件核对;
 
 | 路径 | 内容 |
 |---|---|
-| `core.tsx` | `createApp(opts)` 唯一二开入口。选项:`extraResources`/`extraRoutes`/`extraRouteLabels`/`sessionMode`/`disabledResources`/`i18n`/`keepAliveExclude`/**`dashboard`**/**`homePath`**/**`layout`**/**`notifications`**;`buildRoutes` 装配所有页面,并重新导出 `useNotify`/`useNotifyChannel`/`createNotifySound`/`NotifyBell`/`PageEmbeddedContext`/`usePageEmbedded`/`TabbedPage`/`RowActions`/`DescriptionList`/`DescriptionItem`/`formatDateTime`/`formatDate` |
+| `core.tsx` | `createApp(opts)` 唯一二开入口。选项:`extraResources`/`extraRoutes`/`extraRouteLabels`/`sessionMode`/`disabledResources`/`i18n`/`keepAliveExclude`/**`dashboard`**/**`homePath`**/**`layout`**/**`notifications`**;`buildRoutes` 装配所有页面,并重新导出 `useNotify`/`useNotifyChannel`/`createNotifySound`/`NotifyBell`/`PageEmbeddedContext`/`usePageEmbedded`/`TabbedPage`/`RowActions`/`DescriptionList`/`DescriptionItem`/`formatDateTime`/`formatDate`/`resolveLocaleDir`/`useMyPermissions`/`useMyPermissionsState`/`usePermission`/`hasPermission`/`hasAnyPermission`/`resetPermissions` |
 | `optimistic-locking.md` | 内置资源版本、CAS 冲突响应与兼容迁移约定 |
 | `dashboard/` | **仪表盘定制**,见下节 |
 | `components/ui/` | 公共视觉组件(基座统一入口):`button`(`asChild`, `shrink-0` 抗挤压)、`input`、`textarea`、`select`(Radix,自绘下拉；Trigger透传id/aria-describedby/aria-invalid以关联FormField)、`checkbox`、`radio-group`、`switch`(`inline` 单行紧凑模式)、`datetime-input`、`media-picker`(上传并复用历史媒体,选择结果回填表单)、`media-field`(媒体字段预览/更换/清除)、`notify-bell`(可选 36×36px 顶栏通知铃铛+Popover,锁屏自动收起)、`locale-flag`(跨平台 SVG 国旗图标,供语言切换器收起/展开态使用,支持自定义图片 URL 与 Globe 回退);`form-field`、`filter-bar`(`presets` 快捷预设槽与 `FilterField`);`dialog`(基于 `lib/dialog-stack.ts` 自动多层叠加,外壳锁定视口边距与 `overflow-hidden`,提供 `DialogHeader`/`DialogBody`/`DialogFooter` 固定头尾与独立滚动、`size` 档位、`maximizable` 全屏切换及旧写法自动分区兜底)、`drawer`(侧滑抽屉,复用 `useDialogLayer()` 与三段式滚动布局,支持 `side`/`size`/`maximizable`,可与 `Dialog` 混合叠加)、`confirm-dialog`、`popover`、`dropdown-menu`、`tooltip`、`toast`(`ToastProvider` 在 `createApp` 内,`useToast`,`z-[9000]`);`alert`、`badge`、`spinner`、`empty-state`、`skeleton`、`page-header`(兼容 `actions`,支持 `primaryActions`/`secondaryActions` 分组与分隔线、`PageEmbeddedContext` 内嵌模式消除重复 h2)、`icon-button`、`tabs`、`tabbed-page`(`TabbedPage` 多 Tab 工作台:内置 `useTabActive` 防 KeepAlive 隐藏页签抢改 URL、`PageEmbeddedContext` 消除内嵌双 h2、权限加载态与单 Tab 自动隐藏)、`row-actions`(`RowActions` 行内动作默认 2 项,超出折叠进“更多”下拉,支持禁用/危险态)、`description-list`(`DescriptionList`/`DescriptionItem` 键值详情、空值占位与复制);`data-table`(列设置在表头末列、批量条在卡片内、`toolbarStart` 左侧摘要槽 + `toolbar` 右侧动作槽)、`table`(`SimpleTable*`,表头 `whitespace-nowrap` 与 `text-start`) |
@@ -76,9 +76,9 @@ go-nx-admin 代码地图。改代码前先读这里,再打开具体文件核对;
 | `components/ui/data-table.tsx` | 通用表格:服务端分页(`paginationToolbar` 可注入分页专属控件,`pageSizeOptions`/`onPageSizeChange`/`pageJump` 提供每页条数+页码跳转)、列级 `align` 同时控制列头和单元格水平对齐、`sortable` + `sort`/`defaultSort`/`onSortChange` 排序交互、行选择(跨页保留,跳过禁用行,表头支持半选)、批量操作条(在表格卡片顶部,选中才出现)、列设置(图标在表头末列,`storageKey` 持久化,分组列下为树形三态)、`toolbarStart`(左侧摘要/范围/左对齐控件)与 `toolbar`(右侧表格专属动作)双槽位、`stickyStart`/`stickyEnd` 让首/尾 N 个可见数据列粘住表格两侧(sticky,测量表头宽度算偏移,选择列随首侧粘住,边缘出阴影)、`stickyHeader` 可选吸顶表头(默认关闭,页面滚动吸顶)、分组表头(叶子列传 `children`,父组 `colspan`/无子列叶子 `rowspan` 多级嵌套,组表头仅分组语义不可排序) |
 | `components/security/` | `password-form.tsx`(改密表单)、`force-password-change.tsx`(`PasswordGate`) |
 | `hooks/use-batch.tsx` | 批量操作确认框与逐 id 失败汇总;用户/角色/API/媒体页复用 |
-| `pages/` | `users`/`roles`/`menus`/`apis`/`audit-logs`/`login-logs`/`media`/`system-config`、`login`、`mfa-verify`、`enrollment` |
+| `pages/` | `users`/`roles`/`menus`/`apis`/`audit-logs`/`login-logs`/`media`/`system-config`、`login`、`mfa-verify`、`enrollment`(前 6 个管理页已接入 `useMyPermissionsState()` 页面与动作级门控及 RTL 逻辑方向/技术字段 `<bdi dir="ltr">` 隔离) |
 | **CRUD 页面规范** | 列表页六区(标题/搜索/批量/数据/分页/扩展工具)、弹窗与独立页的新建编辑、删除确认、文案与检查清单:`docs/handbook/crud-page-conventions.md`;现有页面对照表在该文末尾 |
-| `contexts/` | `i18n-context`(五语言,`messages/*.ts` 按模块拆分)、`tabs-context`(`withHome` 保证首页标签始终存在、排首位、不可关闭,会修复本地存储里过期的标签)、`lock-screen-context`、`notify-context`(单连接共享长连接,`useNotify`/`useNotifyChannel`) |
+| `contexts/` | `i18n-context`(五语言,`messages/*.ts` 按模块拆分;支持 `Language.dir` 显式方向或按 RTL 语种自动识别并同步 `document.documentElement.dir`,导出 `resolveLocaleDir`)、`tabs-context`(`withHome` 保证首页标签始终存在、排首位、不可关闭,会修复本地存储里过期的标签)、`lock-screen-context`、`notify-context`(单连接共享长连接,`useNotify`/`useNotifyChannel`) |
 | `providers/`、`lib/` | `auth-provider`、`data-provider`;`api.ts`(含 401 后 refresh 重试)、`session.ts`(令牌/Cookie 会话,登录/登出时清权限缓存)、`media-url.ts`(兼容旧 uploads 路径与媒体 URL 的预览归一化)、`date-time.ts`(API UTC 时间戳按客户端或指定 IANA 时区格式化,并提供稳定的 `formatDateTime`/`formatDate`(YYYY/MM/DD 输出、空值与非法值 fallback))、`dialog-stack.ts`(多层弹窗 LIFO 层级栈与 `--nx-floating-z` 浮层同步)、`notify.ts`(SSE/WS/默认关闭的降级轮询传输客户端)、`notify-sound.ts`(独立客户端铃声播放器,支持自定义音频+Web Audio 零外链兜底+静音持久化) |
 
 ### 仪表盘定制 `frontend/src/dashboard/`
@@ -88,7 +88,7 @@ go-nx-admin 代码地图。改代码前先读这里,再打开具体文件核对;
 | `builtin.tsx` | 4 张内置卡片:`builtin.total-users`(10)、`builtin.online-users`(20)、`builtin.total-roles`(30)、`builtin.today-logins`(40);共用页面级 `StatsContext`,只发一次请求 |
 | `widgets.tsx` | 二开可复用积木:`StatCard`、`DashboardCard`、`useDashboardData(path)`(标签重新激活自动刷新)、`WidgetState` |
 | `page.tsx` | `DashboardPage`:网格渲染 widgets,过滤无权限的 widget;`options.page` 存在时整页替换 |
-| `permissions.ts` | `useMyPermissions`(请求 `/auth/permissions`,同步缓存快照)、`useMyPermissionsState`(返回 `{ granted, loaded }` 供权限门控页区分加载中与无权限)、`resetPermissions` |
+| `permissions.ts` | `useMyPermissions`(请求 `/auth/permissions`,同步缓存快照)、`useMyPermissionsState`(返回 `{ granted, loaded }` 并在 `resetPermissions()` 时广播已挂载组件复位重拉,防止 KeepAlive 残留旧主体权限)、`usePermission`/`hasPermission`/`hasAnyPermission`、`resetPermissions` |
 | `context.tsx` | `DashboardOptionsContext`、`HomePathContext`、`useHomePath()`(登录落地、MFA 后跳转、固定首页标签、根路径重定向) |
 
 二开定制路径:
@@ -117,4 +117,4 @@ go-nx-admin 代码地图。改代码前先读这里,再打开具体文件核对;
 ## 前端脚本与布局门禁
 
 - `frontend/scripts/layout-lint.mjs`:零第三方依赖静态布局门禁,导出 `lintSource(filePath, content)` 与 `lintDirectory(dirPath)`,扫描 `.tsx`/`.jsx` 并检查 `DialogContent` 三段式外壳/尺寸/`DialogBody`、原生 `<select>`/checkbox、`window.confirm`、手写 sticky、`DataTable` 操作列标题和 `stickyStart`/`stickyEnd` 边界;支持 `layout-lint-disable-next-line <rule>` 行级豁免。`npm run lint:layout` 默认扫描 `src/pages`。
-- `frontend/tests/layout-lint.test.mjs`:零依赖门禁单测;`frontend/tests/layout-primitives.html` / `layout-primitives-fixture.tsx` / `layout-primitives.cjs`:复合原语与抗挤压 Playwright 回归 fixture(按钮抗挤压、FilterBar 预设、Switch inline、SimpleTable 表头、KeepAlive 双 TabbedPage、RowActions、DescriptionList、DataTable 双槽位、日期格式化与 390px RTL)。
+- `frontend/tests/layout-lint.test.mjs`:零依赖门禁单测;`frontend/tests/layout-primitives.{html,tsx,cjs}`:复合原语与抗挤压 Playwright 回归;`frontend/tests/native-permissions.{html,tsx,cjs}`:原生 6 页权限门控/只读解耦/主体切换 fail-closed 回归;`frontend/tests/native-rtl.{html,tsx,cjs}`:原生 4 页 Urdu RTL 多视口/弹窗/粘性列回归;`backend/app/permissions_matrix_test.go`:原生 6 模块后端 Casbin 拒绝矩阵单测。

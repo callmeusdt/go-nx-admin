@@ -104,7 +104,7 @@ export interface DataTableProps<T> {
   toolbarStart?: React.ReactNode
 }
 
-interface PinInfo { side: 'left' | 'right'; offset: number; edge: boolean }
+interface PinInfo { side: 'start' | 'end'; offset: number; edge: boolean }
 
 interface HeaderNode<T> {
   column: DataTableColumn<T>
@@ -118,7 +118,7 @@ interface HeaderNode<T> {
 const clampCount = (n: number | undefined, max: number) => Math.max(0, Math.min(Math.floor(n ?? 0) || 0, max))
 
 const alignClasses = (align: DataTableColumn<unknown>['align'] = 'left') => ({
-  header: { left: 'text-left', center: 'text-center', right: 'text-right' }[align],
+  header: { left: 'text-start', center: 'text-center', right: 'text-end' }[align],
   cell: { left: 'justify-start', center: 'justify-center', right: 'justify-end' }[align],
 })
 
@@ -159,7 +159,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     stickyStart, stickyEnd,
     storageKey, paginationId, toolbar, toolbarStart,
   } = props
-  const { t } = useI18n()
+  const { t, dir } = useI18n()
   const [internalSort, setInternalSort] = useState<SortState | null>(defaultSort ?? null)
   const currentSort = sort === undefined ? internalSort : sort
 
@@ -258,7 +258,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const tableRef = useRef<HTMLTableElement>(null)
   const headerSentinelRef = useRef<HTMLTableSectionElement>(null)
   const [widths, setWidths] = useState<number[]>([])
-  const [scrolled, setScrolled] = useState({ left: false, right: false })
+  const [scrolled, setScrolled] = useState({ start: false, end: false })
+  const [rtl, setRtl] = useState(false)
   const [headerPinned, setHeaderPinned] = useState(false)
   const measureFrame = useRef<number | null>(null)
 
@@ -274,9 +275,13 @@ export function DataTable<T>(props: DataTableProps<T>) {
     const cells = selectCell ? [selectCell, ...leafCells] : leafCells
     const next = cells.map(c => c.getBoundingClientRect().width)
     setWidths(prev => prev.length === next.length && prev.every((w, i) => Math.abs(w - next[i]) < 0.5) ? prev : next)
-    const left = box.scrollLeft > 0
-    const right = box.scrollLeft + box.clientWidth < box.scrollWidth - 1
-    setScrolled(prev => prev.left === left && prev.right === right ? prev : { left, right })
+    const isRtl = window.getComputedStyle(box).direction === 'rtl'
+    setRtl(prev => (prev === isRtl ? prev : isRtl))
+    const maxScroll = Math.max(0, box.scrollWidth - box.clientWidth)
+    const offset = Math.abs(box.scrollLeft)
+    const start = maxScroll > 1 && offset > 1
+    const end = maxScroll > 1 && offset < maxScroll - 1
+    setScrolled(prev => prev.start === start && prev.end === end ? prev : { start, end })
   }, [])
 
   useLayoutEffect(() => {
@@ -296,7 +301,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       observer.disconnect()
       if (measureFrame.current !== null) cancelAnimationFrame(measureFrame.current)
     }
-  }, [pinned, stickyHeader, measure, visible, selectable, rows])
+  }, [pinned, stickyHeader, measure, visible, selectable, rows, dir])
 
   useEffect(() => {
     if (!stickyHeader) {
@@ -326,20 +331,27 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const cellCount = visible.length + (selectable ? 1 : 0)
   const pinInfo = (ci: number): PinInfo | null => {
     if (!pinned || widths.length !== cellCount) return null
-    const leftCells = nStart > 0 ? nStart + (selectable ? 1 : 0) : 0
-    if (ci < leftCells) {
-      return { side: 'left', offset: widths.slice(0, ci).reduce((a, b) => a + b, 0), edge: ci === leftCells - 1 }
+    const startCells = nStart > 0 ? nStart + (selectable ? 1 : 0) : 0
+    if (ci < startCells) {
+      return { side: 'start', offset: widths.slice(0, ci).reduce((a, b) => a + b, 0), edge: ci === startCells - 1 }
     }
     if (nEnd > 0 && ci >= cellCount - nEnd) {
-      return { side: 'right', offset: widths.slice(ci + 1).reduce((a, b) => a + b, 0), edge: ci === cellCount - nEnd }
+      return { side: 'end', offset: widths.slice(ci + 1).reduce((a, b) => a + b, 0), edge: ci === cellCount - nEnd }
     }
     return null
   }
   const pinStyle = (pin: PinInfo | null): React.CSSProperties | undefined => {
     if (!pin) return undefined
-    const style: React.CSSProperties = { position: 'sticky', [pin.side]: pin.offset }
-    if (pin.edge && pin.side === 'left' && scrolled.left) style.boxShadow = 'inset -8px 0 6px -6px rgba(0,0,0,0.15)'
-    if (pin.edge && pin.side === 'right' && scrolled.right) style.boxShadow = 'inset 8px 0 6px -6px rgba(0,0,0,0.15)'
+    const style: React.CSSProperties = {
+      position: 'sticky',
+      ...(pin.side === 'start' ? { insetInlineStart: pin.offset } : { insetInlineEnd: pin.offset }),
+    }
+    if (pin.edge && pin.side === 'start' && scrolled.start) {
+      style.boxShadow = rtl ? 'inset 8px 0 6px -6px rgba(0,0,0,0.15)' : 'inset -8px 0 6px -6px rgba(0,0,0,0.15)'
+    }
+    if (pin.edge && pin.side === 'end' && scrolled.end) {
+      style.boxShadow = rtl ? 'inset -8px 0 6px -6px rgba(0,0,0,0.15)' : 'inset 8px 0 6px -6px rgba(0,0,0,0.15)'
+    }
     return style
   }
   const selOffset = selectable ? 1 : 0
@@ -350,12 +362,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
     if (!pinned || widths.length !== cellCount || node.leafCount === 0) return null
     const start = node.leafStart + selOffset
     const end = start + node.leafCount - 1
-    const leftCells = nStart > 0 ? nStart + selOffset : 0
-    if (nStart > 0 && end < leftCells) {
-      return { side: 'left', offset: widths.slice(0, start).reduce((a, b) => a + b, 0), edge: end === leftCells - 1 }
+    const startCells = nStart > 0 ? nStart + selOffset : 0
+    if (nStart > 0 && end < startCells) {
+      return { side: 'start', offset: widths.slice(0, start).reduce((a, b) => a + b, 0), edge: end === startCells - 1 }
     }
     if (nEnd > 0 && start >= cellCount - nEnd) {
-      return { side: 'right', offset: widths.slice(end + 1).reduce((a, b) => a + b, 0), edge: start === cellCount - nEnd }
+      return { side: 'end', offset: widths.slice(end + 1).reduce((a, b) => a + b, 0), edge: start === cellCount - nEnd }
     }
     return null
   }

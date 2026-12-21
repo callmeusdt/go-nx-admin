@@ -9,9 +9,11 @@ import { Input } from '../../components/ui/input'
 import { Select } from '../../components/ui/select'
 import { DateTimeInput } from '../../components/ui/datetime-input'
 import { DataTable } from '../../components/ui/data-table'
+import { Spinner } from '../../components/ui/spinner'
 import { useI18n } from '../../contexts/i18n-context'
 import { useOnTabActivate } from '../../components/layout/keep-alive'
 import { formatTimestamp } from '../../lib/date-time'
+import { hasPermission, useMyPermissionsState } from '../../dashboard/permissions'
 
 const pad = (value: number) => String(value).padStart(2, '0')
 const dateValue = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -24,6 +26,8 @@ const buildDateTime = (value: string) => value ? `${value}:00` : ''
 
 export const LoginLogsPage: React.FC = () => {
   const { t, locale } = useI18n()
+  const { granted, loaded: permsLoaded } = useMyPermissionsState()
+  const canView = permsLoaded && hasPermission(granted, 'logins:view')
   const translated = (key: string, fallback: string) => { const value = t(key); return value === key ? fallback : value }
   const [logs, setLogs] = useState<LoginLog[]>([])
   const [loading, setLoading] = useState(true)
@@ -57,8 +61,33 @@ export const LoginLogsPage: React.FC = () => {
     }
   }, [filters, page, pageSize])
 
-  useEffect(() => { load(1) }, [])
-  useOnTabActivate(() => { void load(page) })
+  useEffect(() => {
+    if (!canView) {
+      setLogs([])
+      setTotal(0)
+      return
+    }
+    void load(1)
+  }, [canView])
+  useOnTabActivate(() => { if (canView) void load(page) })
+
+  if (!permsLoaded) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={t('login_logs.title')} />
+        <Spinner label={t('common.loading')} />
+      </div>
+    )
+  }
+
+  if (!canView) {
+    return (
+      <div className="space-y-3">
+        <PageHeader title={t('login_logs.title')} />
+        <Alert>{t('ui.no_permission')}</Alert>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-3">
@@ -107,10 +136,10 @@ export const LoginLogsPage: React.FC = () => {
           },
           {
             key: 'ip', title: t('login_logs.ip_geo'), label: t('login_logs.ip_geo'),
-            render: log => <><div className="font-mono text-xs">{log.ip || '-'}</div><div className="mt-0.5 text-xs text-gray-500">{log.geo || '-'}</div></>,
+            render: log => <><bdi dir="ltr" className="block font-mono text-xs">{log.ip || '-'}</bdi><div className="mt-0.5 text-xs text-gray-500">{log.geo || '-'}</div></>,
           },
           { key: 'message', title: t('login_logs.message'), label: t('login_logs.message'), render: log => translated('login_logs.reason.' + log.message, log.message) },
-          { key: 'created_at', title: t('logs.time'), label: t('logs.time'), className: 'text-xs text-gray-500', render: log => formatTimestamp(log.created_at, locale) },
+          { key: 'created_at', title: t('logs.time'), label: t('logs.time'), className: 'text-xs text-gray-500', render: log => <bdi dir="ltr">{formatTimestamp(log.created_at, locale)}</bdi> },
         ]}
       />
     </div>
